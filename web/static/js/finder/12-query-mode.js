@@ -85,8 +85,9 @@ function setQueryMode(mode) {
   // Show Search Settings for Select/Sketch/Sample/Preset/Text
   if ($('searchDetailSection')) $('searchDetailSection').hidden = false;
 
-  // Hide Z-score toggle for Preset/Text modes (already normalized)
-  if ($('zscoreToggleRow')) $('zscoreToggleRow').hidden = (mode === 'preset' || mode === 'text');
+  // Sketch·Describe·Shapes 질의는 정규화된 파형이라 원값 비교가 뜻이 없다. 항상 Z-score 로 비교한다.
+  if ($('zscoreToggleRow')) $('zscoreToggleRow').hidden = (mode === 'preset' || mode === 'text' || mode === 'sketch');
+  if (typeof updateDetailSummary === 'function') updateDetailSummary();
 
   // Switch chart dragmode: only allow selection in select mode
   var plotEl = $('plotMain');

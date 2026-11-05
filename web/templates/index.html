@@ -50,10 +50,6 @@
     <div class="ds-selector-row ds-date-range-row" id="globalDataRange" hidden>
       <span class="ds-selector-label">{{ t.finder.range_label }}</span>
       <span class="ds-range-info" id="globalInfoBar"></span>
-      <input type="datetime-local" id="globalDateStart" class="ds-date-input" step="1">
-      <span class="ds-range-sep">~</span>
-      <input type="datetime-local" id="globalDateEnd" class="ds-date-input" step="1">
-      <button class="btn btn-secondary btn-sm ds-date-reset" id="globalDateReset" title="{{ t.finder.reset_range }}">All</button>
     </div>
     </div><!-- end ds-selector-body -->
   </div>
@@ -203,7 +199,7 @@
           <!-- ═══ SKETCH mode section (캔버스에 패턴 그리기) ═══ -->
           <div id="modeSketchSection" hidden>
             <div class="search-group">
-              <div class="search-group-title grp-method">Sketch Pattern
+              <div class="search-group-title grp-method">{{ t.finder.sketch_pattern }}
                 <button class="info-btn">i</button>
                 <div class="info-popup">
                   <div class="info-popup-title">{{ t.finder.draw_pattern_title }}</div>
@@ -321,11 +317,11 @@
                   </ul>
                 </div>
               </div>
-              <input type="text" class="form-input" id="segSearchInput"
-                     placeholder="{{ t.finder.text_placeholder }}">
-              <div class="inline-field" style="margin-top:8px;align-items:center;gap:6px;">
-                <label class="form-label" style="margin-bottom:0;white-space:nowrap;">{{ t.finder.text_to_ts_model }}</label>
-                <select class="form-select form-input-sm" id="llmTextQuerySelect" style="flex:1;min-width:0;">
+              <textarea class="form-input" id="segSearchInput" rows="3"
+                     placeholder="{{ t.finder.text_placeholder }}"></textarea>
+              <div class="inline-field" style="margin-top:8px;flex-direction:column;align-items:stretch;gap:4px;">
+                <label class="form-label" style="margin-bottom:0;">{{ t.finder.text_to_ts_model }}</label>
+                <select class="form-select form-input-sm" id="llmTextQuerySelect">
                   <option value="">{{ t.finder.loading_models }}</option>
                 </select>
               </div>

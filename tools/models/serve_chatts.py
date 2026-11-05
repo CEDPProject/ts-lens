@@ -40,6 +40,7 @@ class LazyModel:
 
     def __init__(self, model_id: str, device: str, quant: str, idle_minutes: float):
         self.model_id, self.device, self.quant, self.idle_minutes = model_id, device, quant, idle_minutes
+        self.served_name = model_id
         self.lock = threading.Lock()
         self.model = self.tokenizer = self.processor = None
         self.last_used = 0.0
@@ -105,7 +106,7 @@ def create_app(lazy: LazyModel):
 
     @app.get("/health")
     def health():
-        return jsonify(available=True, engine="chatts", device=lazy.device, model=lazy.model_id,
+        return jsonify(available=True, engine="chatts", device=lazy.device, model=lazy.served_name,
                        loaded=lazy.model is not None, quant=lazy.quant, idle_minutes=lazy.idle_minutes)
 
     @app.post("/describe")
@@ -139,7 +140,7 @@ def create_app(lazy: LazyModel):
         started = time.monotonic()
         was_loaded = lazy.model is not None
         text = lazy.generate(arrays, formatted, max_tokens, temperature)
-        return jsonify(text=text, model=lazy.model_id, device=lazy.device, quant=lazy.quant,
+        return jsonify(text=text, model=lazy.served_name, device=lazy.device, quant=lazy.quant,
                        cold_start=not was_loaded, seconds=round(time.monotonic() - started, 2))
 
     return app
@@ -148,6 +149,8 @@ def create_app(lazy: LazyModel):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="bytedance-research/ChatTS-14B")
+    parser.add_argument("--served-name", default=None,
+                        help="/health 가 보고할 모델 이름(기본 --model). 가중치를 스냅샷 경로로 읽을 때 카탈로그 id 를 적는다")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--port", type=int, default=7014)
     parser.add_argument("--quant", choices=("none", "8bit"), default="none")
@@ -156,6 +159,7 @@ def main():
     args = parser.parse_args()
     idle = args.idle_minutes if args.idle_minutes > 0 else float("inf")
     lazy = LazyModel(args.model, args.device, args.quant, idle)
+    lazy.served_name = args.served_name or args.model
     create_app(lazy).run(host="127.0.0.1", port=args.port, threaded=True)
 
 

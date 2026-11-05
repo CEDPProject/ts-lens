@@ -530,7 +530,7 @@ function renderClassifyResults(data) {
       medoidSvg = '<svg class="cls-group-medoid-icon" viewBox="0 0 ' + svgW + ' ' + svgH + '" '
         + 'data-preset="' + presetName + '" '
         + 'data-medoid-values="' + encodeURIComponent(JSON.stringify(mShape)) + '" '
-        + 'title="Click to save as custom preset">'
+        + 'title="' + _escapeHtml(_t('js.save_custom_preset_title')) + '">'
         + '<polyline points="' + mPts + '" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
         + '</svg>';
     }

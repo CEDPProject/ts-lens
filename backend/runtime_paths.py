@@ -12,6 +12,8 @@ def runtime_path(name: str, default: Path) -> Path:
 
 DB_PATH = runtime_path("TS_PATTERN_DB_PATH", APP_DIR / "data.db")
 DATA_DIR = runtime_path("TS_PATTERN_DATA_DIR", APP_DIR.parent / "data")
+# Machine-local settings (git-ignored). Same relative layout as config/.
+LOCAL_CONFIG_DIR = runtime_path("TS_PATTERN_LOCAL_CONFIG_DIR", APP_DIR / "config" / "local")
 
 
 def stored_path(root: Path, relative: str) -> Path:

@@ -20,6 +20,8 @@ from copy import deepcopy
 from pathlib import Path
 import yaml
 
+from backend.runtime_paths import LOCAL_CONFIG_DIR
+
 logger = logging.getLogger(__name__)
 
 _CONFIG_DIR = Path(__file__).parent.parent / "config"
@@ -59,7 +61,7 @@ def _write_yaml(path: Path, data) -> None:
         Path(name).unlink(missing_ok=True)
 
 
-def _load_yaml(path: Path) -> dict:
+def _read_yaml(path: Path) -> dict:
     if path.is_file():
         try:
             with open(path, encoding="utf-8") as f:
@@ -71,6 +73,58 @@ def _load_yaml(path: Path) -> dict:
             logger.error(f"Failed to read file {path}: {e}")
             return {}
     return {}
+
+
+def _local_override_path(path: Path) -> Path | None:
+    """config/ 안의 파일에 대응하는 로컬 설정 경로. config/ 밖이면 None."""
+    try:
+        return LOCAL_CONFIG_DIR / path.resolve().relative_to(_CONFIG_DIR.resolve())
+    except ValueError:
+        return None
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    """사전은 키별로 합치고, 그 밖의 값(목록 포함)은 통째로 바꾼다. null 은 키를 지운다."""
+    merged = dict(base)
+    for key, value in override.items():
+        if value is None:
+            merged.pop(key, None)
+        elif isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def with_local_override(path: Path, data: dict) -> dict:
+    """config/local/ 에 같은 이름의 파일이 있으면 그 값을 data 위에 얹는다.
+
+    포트·모델 경로처럼 장비마다 다른 값을 추적되는 파일에 쓰지 않기 위한 것이다.
+    """
+    local = _local_override_path(path)
+    if local is None or not local.is_file() or not isinstance(data, dict):
+        return data
+    override = _read_yaml(local)
+    return _deep_merge(data, override) if isinstance(override, dict) else data
+
+
+def _load_yaml(path: Path) -> dict:
+    return with_local_override(path, _read_yaml(path))
+
+
+def _override_for(base: dict, data: dict) -> dict:
+    """base 위에 얹으면 data 가 되는 최소한의 값. 없어진 키는 null 로 남긴다."""
+    override = {}
+    for key in list(data) + [k for k in base if k not in data]:
+        if key not in data:
+            override[key] = None
+        elif key in base and isinstance(base[key], dict) and isinstance(data[key], dict):
+            nested = _override_for(base[key], data[key])
+            if nested:
+                override[key] = nested
+        elif key not in base or base[key] != data[key]:
+            override[key] = data[key]
+    return override
 
 
 _warned_missing: set = set()
@@ -143,9 +197,18 @@ def cfg_text_ts_raw() -> dict:
 
 
 def save_text_ts_config(data: dict) -> None:
-    """Write updated config back to text_ts.yaml and invalidate cache."""
+    """Write updated config back to text_ts.yaml and invalidate cache.
+
+    로컬 설정을 쓰는 장비에서는 합쳐진 값이 추적되는 파일로 새지 않도록 로컬 파일에 쓴다.
+    로컬 파일에는 추적되는 값과 달라진 부분만 적는다. 안 그러면 null 삭제 지정이 사라지고,
+    이후 추적되는 파일을 고쳐도 옛 값이 계속 이긴다.
+    """
     global _text_ts_cache
-    _write_yaml(_TEXT_TS_CONFIG_PATH, data)
+    local = _local_override_path(_TEXT_TS_CONFIG_PATH)
+    if local is not None and local.is_file():
+        _write_yaml(local, _override_for(_read_yaml(_TEXT_TS_CONFIG_PATH), data))
+    else:
+        _write_yaml(_TEXT_TS_CONFIG_PATH, data)
     _text_ts_cache = None
 
 
@@ -223,7 +286,11 @@ def cfg_clustering() -> dict:
 
 # ── custom_presets (per-dataset) ────────────────────────────
 
-_CUSTOM_PRESETS_DIR = _CONFIG_DIR / "custom_presets"
+# config/local/custom_presets/ 가 있으면 화면에서 저장한 프리셋이 추적되는 파일로 가지 않는다.
+_TRACKED_PRESETS_DIR = _CONFIG_DIR / "custom_presets"
+_CUSTOM_PRESETS_DIR = (LOCAL_CONFIG_DIR / "custom_presets"
+                       if (LOCAL_CONFIG_DIR / "custom_presets").is_dir()
+                       else _TRACKED_PRESETS_DIR)
 _custom_presets_cache: dict[str, dict] = {}
 
 
@@ -259,6 +326,13 @@ def _preset_path(dataset_id: str, hidden: bool = False) -> Path:
     return path
 
 
+def _preset_read_path(path: Path) -> Path:
+    """로컬 폴더에 그 파일이 없으면 저장소의 파일을 읽는다. 저장은 늘 로컬 폴더에 한다."""
+    if path.exists() or _CUSTOM_PRESETS_DIR == _TRACKED_PRESETS_DIR:
+        return path
+    return _TRACKED_PRESETS_DIR / path.relative_to(_CUSTOM_PRESETS_DIR)
+
+
 def _get_dataset_preset_path(dataset_id: str) -> Path:
     """Get the YAML path for a specific dataset's custom presets."""
     return _preset_path(dataset_id)
@@ -268,7 +342,7 @@ def _get_dataset_preset_path(dataset_id: str) -> Path:
 def _load_custom_presets_for_dataset(dataset_id: str) -> dict:
     """Load custom presets for a specific dataset."""
     if dataset_id not in _custom_presets_cache:
-        path = _get_dataset_preset_path(dataset_id)
+        path = _preset_read_path(_get_dataset_preset_path(dataset_id))
         data = _load_yaml(path)
         if not isinstance(data, dict):
             raise ValueError(f"Invalid preset mapping: {path.name}")

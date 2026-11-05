@@ -17,8 +17,8 @@
     {% if current_user and current_user.role == 'admin' %}<button class="data-sub-tab" data-dtab="dtab-upload">{{ t.data.tab_upload }}</button><button class="data-sub-tab" data-dtab="dtab-models">{{ t.data.tab_models }}</button>{% endif %}
   </div>
 
-  <!-- TAB: Data Upload (관리자) -->
-  {% if current_user and current_user.role == 'admin' %}
+  <!-- TAB: Data Upload (관리자). 일반 계정은 탭 버튼이 없어 열 수 없고, 저장은 서버가 403 으로 막는다.
+       내용을 빼면 아래 스크립트가 요소를 못 찾아 멈추므로 그대로 둔다. -->
   <div class="data-tab-content" id="dtab-upload" style="display:none;">
   <div class="section">
     <div class="section-header">
@@ -240,7 +240,7 @@
   <div class="data-tab-content" id="dtab-models" style="display:none;">
     {% include '_model_nav.html' %}
   </div><!-- /dtab-models -->
-  {% endif %}<!-- TAB: Data List -->
+  <!-- TAB: Data List -->
   <div class="data-tab-content" id="dtab-list">
   <div class="section">
     <div class="section-header">
@@ -546,7 +546,7 @@
             (ing.rows_read || 0).toLocaleString() + ' / ' + (ing.rows_stored || 0).toLocaleString()]);
           if (ing.time_start) ingRows.push(['{{ t.data.time_range }}',
             ing.time_start + ' ~ ' + ing.time_end +
-            (ing.sampling_interval ? '  (' + ing.sampling_interval + ')' : '')]);
+            ((ing.sampling_interval_label || ing.sampling_interval) ? '  (' + (ing.sampling_interval_label || ing.sampling_interval) + ')' : '')]);
           if (ing.file_count > 1) ingRows.push(['{{ t.data.source_files }}',
             ing.file_count + ' files · ' + ing.mode]);
           if (ing.duplicates_found) ingRows.push(['{{ t.data.dup_found }}',
@@ -579,14 +579,9 @@
 
         // Badge
         var meta = ds.metadata || {};
-        var badgeHtml = '';
-        var badgeClass = 'ds-badge-demo';
-        var badgeText = _t('js.badge_demo');
-        if (meta.benchmark) {
-          badgeClass = 'ds-badge-benchmark';
-          badgeText = _t('js.badge_benchmark');
-        }
-        badgeHtml = '<span class="ds-badge ' + badgeClass + '">' + badgeText + '</span>';
+        // 직접 올린 파일까지 'Demo' 로 표시되지 않도록 벤치마크 표시만 남긴다.
+        var badgeHtml = meta.benchmark
+          ? '<span class="ds-badge ds-badge-benchmark">' + _t('js.badge_benchmark') + '</span>' : '';
 
         // Ground truth icon
         var gtIconHtml = '';
@@ -640,7 +635,7 @@
               '<span class="ds-card-date">' + _t('data.registered') + ' ' + (ds.created_at ? ds.created_at.split(' ')[0] : '') + '</span>' +
               '<div class="ds-card-actions">' +
                 (firstSrcKey ? '<button class="ds-action-btn preview" data-dataset-action="previewSource" data-key="' + esc(firstSrcKey) + '" title="' + _t('data.tip_preview') + '">' + _t('data.btn_preview') + '</button>' : '') +
-                '<button class="ds-action-btn limits" data-dataset-action="openLimitsModal" data-key="' + esc(ds.key) + '" title="' + _t('data.tip_settings') + '">' + _t('data.btn_settings') + '</button>' +
+                ((window.USER && window.USER.role === 'admin') ? '<button class="ds-action-btn limits" data-dataset-action="openLimitsModal" data-key="' + esc(ds.key) + '" title="' + _t('data.tip_settings') + '">' + _t('data.btn_settings') + '</button>' : '') +
                 '<button class="ds-action-btn csv" data-dataset-action="toggleFiles" data-key="' + esc(ds.key) + '" title="' + _t('data.tip_csv') + '">' + _t('data.btn_csv') + '</button>' +
                 ((window.USER && window.USER.role === 'admin') ? '<button class="ds-action-btn delete" data-dataset-action="deleteDataset" data-key="' + esc(ds.key) + '" title="' + _t('data.tip_delete') + '">' + _t('data.btn_delete') + '</button>' : '') +
               '</div>' +
@@ -653,7 +648,12 @@
       // Render grouped datasets
       var html = '';
 
-      if (demoDatasets.length > 0) {
+      if (demoDatasets.length > 0 && benchmarkDatasets.length === 0) {
+        // 묶음이 하나뿐이면 위의 'Datasets' 제목과 겹치므로 묶음 제목을 두지 않는다.
+        html += '<div class="ds-group"><div class="ds-group-grid">' +
+          demoDatasets.map(function(ds) { return renderDataset(ds, true); }).join('') +
+        '</div></div>';
+      } else if (demoDatasets.length > 0) {
         html += '<div class="ds-group">' +
           '<div class="ds-group-header">' +
             '<span class="ds-group-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>' +
@@ -782,7 +782,7 @@
       reader.readEntries(function(entries) {
         if (entries.length === 0) {
           var csvEntries = allFiles.filter(function(f) { return /\.(csv|tsv|txt)$/i.test(f.name); });
-          if (csvEntries.length === 0) { alert('No CSV files in folder.'); return; }
+          if (csvEntries.length === 0) { alert(_t('js.no_csv_in_folder')); return; }
           var pending = csvEntries.length;
           var files = [];
           csvEntries.forEach(function(fe) {
@@ -836,7 +836,7 @@
         showImportConfig(file.name, data);
         if (window._aiInferAuto) window._aiInferAuto();
       })
-      .catch(function(err) { alert('File parsing failed: ' + err.message); });
+      .catch(function(err) { alert(_t('js.file_parse_failed', err.message)); });
   }
 
   // ── Handle folder files ──
@@ -875,7 +875,7 @@
         document.getElementById('importKey').disabled = false;
         if (window._aiInferAuto) window._aiInferAuto();
       })
-      .catch(function(err) { alert('File parsing failed: ' + err.message); });
+      .catch(function(err) { alert(_t('js.file_parse_failed', err.message)); });
   }
 
   // ── 읽기 결과·경고 표시 ──
@@ -1010,8 +1010,8 @@
 
   function resetUpload() {
     document.getElementById('importConfig').style.display = 'none';
-    document.getElementById('uploadText').textContent = 'Drag CSV file or click to select';
-    document.getElementById('folderText').textContent = 'Drag folder or click to select';
+    document.getElementById('uploadText').textContent = _t('data.drag_csv');
+    document.getElementById('folderText').textContent = _t('data.drag_folder');
     document.getElementById('folderFileList').style.display = 'none';
     document.getElementById('folderModeOpts').style.display = 'none';
     document.getElementById('importKey').disabled = false;
@@ -1091,13 +1091,13 @@
   document.getElementById('btnImport').addEventListener('click', function() {
     var btn = this;
     var meta = collectFormMeta();
-    if (!meta.datasetKey) { alert('Please enter a dataset key.'); return; }
+    if (!meta.datasetKey) { alert(_t('js.enter_dataset_key')); return; }
 
     btn.disabled = true;
 
     if (uploadMode === 'file') {
       if (!uploadedFile) { btn.disabled = false; return; }
-      btn.textContent = 'Saving...';
+      btn.textContent = _t('js.saving');
       var fd = buildImportFormData(meta);
       fd.append('file', uploadedFile);
       fd.append('mode', 'single');
@@ -1105,7 +1105,7 @@
 
     } else if (uploadMode === 'folder' && folderMode === 'merge') {
       if (uploadedFiles.length === 0) { btn.disabled = false; return; }
-      btn.textContent = 'Merging...';
+      btn.textContent = _t('js.merging');
       var fd = buildImportFormData(meta);
       fd.append('mode', 'merge');
       uploadedFiles.forEach(function(f) { fd.append('files', f); });
@@ -1113,7 +1113,7 @@
 
     } else if (uploadMode === 'folder' && folderMode === 'individual') {
       if (uploadedFiles.length === 0) { btn.disabled = false; return; }
-      btn.textContent = 'Saving...';
+      btn.textContent = _t('js.saving');
       var fd = buildImportFormData(meta);
       fd.append('mode', 'collection');
       uploadedFiles.forEach(function(f) { fd.append('files', f); });
@@ -1126,12 +1126,12 @@
       .then(function(r) { return r.json(); })
       .then(function(data) {
         btn.disabled = false;
-        btn.textContent = 'Save to DB';
+        btn.textContent = _t('js.save_to_db');
         showImportResult(data);
       })
       .catch(function(err) {
         btn.disabled = false;
-        btn.textContent = 'Save to DB';
+        btn.textContent = _t('js.save_to_db');
         showImportError(err.message);
       });
   }
@@ -1386,6 +1386,7 @@
     function modelLabel(s) { return (s && (s.label || s.model)) || 'LLM'; }
     // 설정은 올릴 때마다 서버에서 다시 읽는다 — 모델 탭에서 켠 직후에도 새로고침 없이 반영되게
     function settings() {
+      if (!window.USER || window.USER.role !== 'admin') return Promise.resolve(null);   // 관리자 전용 API
       return fetch('/api/external_llm').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.settings; }).catch(function () { return null; });
     }
     function usable(s) { return !!(s && s.enabled && s.api_key_set && s.use_for && s.use_for.meta_inference); }

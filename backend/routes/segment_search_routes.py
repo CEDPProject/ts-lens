@@ -31,6 +31,13 @@ from backend.agents.interpreter import InterpreterAgent
 from backend.agents.retriever import RetrieverAgent
 
 bp = Blueprint("segment_search", __name__)
+
+
+def _json_object() -> dict:
+    """요청 본문의 JSON 객체. Content-Type 이 없거나 객체가 아니면 빈 사전으로 다룬다."""
+    data = request.get_json(force=True, silent=True)
+    return data if isinstance(data, dict) else {}
+
 logger = logging.getLogger(__name__)
 
 # Progress queue manager for SSE
@@ -1065,7 +1072,7 @@ def api_moment_analyze_pattern():
     try:
         from backend import moment_service
 
-        data = request.json or {}
+        data = _json_object()
         values = data.get("values", [])
 
         if not values or len(values) < 8:
@@ -1109,7 +1116,7 @@ def api_moment_analyze_clusters():
     try:
         from backend import moment_service
 
-        data = request.json or {}
+        data = _json_object()
         centroids = data.get("centroids", [])
         sizes = data.get("sizes", [])
         total = data.get("total", sum(sizes) if sizes else 0)
@@ -1340,7 +1347,7 @@ def api_evaluate_clusters_llm():
     try:
         from backend import llm_service
 
-        data = request.json or {}
+        data = _json_object()
         moment_results = data.get("moment_results", [])
         dataset_info = data.get("dataset_info", {})
 
@@ -1446,11 +1453,15 @@ def api_segment_search_subdivide():
         "k": int,  # number of sub-clusters
     }
     """
-    body = request.get_json(force=True)
+    body = _json_object()
     segments = body.get("segments", [])
     k = body.get("k", cfg_clustering().get("subdivide_k", 3))
 
-    if not segments or len(segments) < 4:
+    if not isinstance(segments, list) or not all(isinstance(seg, dict) for seg in segments):
+        return jsonify(error="segments must be an array of objects"), 400
+    if type(k) is not int or k < 2:
+        return jsonify(error="k must be an integer of at least 2"), 400
+    if len(segments) < 4:
         return jsonify(error="Need at least 4 segments to subdivide"), 400
 
     # Prepare inline segments for clustering

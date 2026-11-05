@@ -74,14 +74,17 @@ function openResultDetailModal(idx) {
   }
 
   var layout = {
-    margin: { t: 12, r: 20, b: 28, l: 40 },
+    margin: { t: 12, r: qi.shape ? 44 : 20, b: 28, l: 40 },
     xaxis: { showgrid: true, gridcolor: 'rgba(0,0,0,.05)', zeroline: false },
     yaxis: { showgrid: true, gridcolor: 'rgba(0,0,0,.05)', zeroline: false },
     paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+    // paper 가 투명이면 Plotly 가 modebar 를 '검은 바탕 + 반투명 흰 아이콘'으로 잡아 버튼이 안 보인다. 색을 직접 준다.
+    modebar: { bgcolor: 'rgba(255,255,255,0.96)', color: '#4B5563', activecolor: '#059669', orientation: 'h' },
     showlegend: true,
     legend: { orientation: 'h', y: -0.15, x: 0.5, xanchor: 'center', font: { size: 11 } },
   };
-  if (qi.shape) layout.yaxis2 = { visible: true, overlaying: 'y', showgrid: false, zeroline: false };
+  // Query(정규화 파형) 축은 오른쪽에. 왼쪽에 겹쳐 두면 Result 축 눈금과 글자가 포개진다.
+  if (qi.shape) layout.yaxis2 = { visible: true, overlaying: 'y', side: 'right', showgrid: false, zeroline: false, tickfont: { color: '#9CA3AF', size: 10 } };
   if (r.overlay_values) {
     r.overlay_values.forEach(function(_, oi) {
       var axN = qi.shape ? (oi + 3) : (oi + 2);
@@ -90,7 +93,7 @@ function openResultDetailModal(idx) {
   }
 
   setTimeout(function() {
-    Plotly.newPlot('rdChart', traces, layout, { displayModeBar: true, responsive: true, staticPlot: false });
+    Plotly.newPlot('rdChart', traces, layout, { displayModeBar: true, displaylogo: false, responsive: true, staticPlot: false });
   }, 50);
 
   // Per-column detail charts (multi-column)
@@ -181,6 +184,13 @@ function openResultDetailModal(idx) {
     }
   });
   // Fullscreen toggle
+  // 칸 크기가 바뀌면 차트도 맞춘다. 전체화면 전환 직후 한 번 맞추는 것으로는 다 못 채웠다.
+  var rdEl = $('rdChart');
+  if (rdEl && window.ResizeObserver) {
+    new ResizeObserver(function() {
+      if (rdEl.data && rdEl.offsetWidth) Plotly.Plots.resize(rdEl);
+    }).observe(rdEl);
+  }
   var fsBtn = $('rdFullscreen');
   if (fsBtn) fsBtn.addEventListener('click', function() {
     var box = modal.querySelector('.result-detail-box');

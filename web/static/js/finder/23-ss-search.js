@@ -23,6 +23,11 @@ function doSegmentSearch() {
     method: S.method,
     top_k: topK,
   };
+  // Full View 와 같은 필터. Threshold 모드면 개수 제한 없이 기준 이상을 모두 돌려받는다.
+  if (S.filterMode === 'threshold') {
+    body.threshold = parseInt($('sliderThreshold').value) / 100;
+    body.top_k = UNLIMITED_TOP_K;
+  }
 
   // Always send inline segments when segments exist to prevent backend re-segmentation
   if (S.segments && S.segments.length > 0) {
@@ -155,6 +160,8 @@ function renderSegSearchResults(data, opts) {
 
   // Summary
   var summary = $('ssrSummary');
+  // 기준을 높여 결과가 없으면 앞 검색의 요약이 그대로 남지 않게 한다.
+  if (summary && !results.length) summary.textContent = _t('js.no_results_title');
   if (summary && results.length > 0) {
     var bestSim = (results[0].similarity * 100).toFixed(1);
     var worstSim = (results[results.length - 1].similarity * 100).toFixed(1);
@@ -231,7 +238,7 @@ function renderSegSearchResults(data, opts) {
     }
     qcard.innerHTML =
       '<div class="ssr-card-head">'
-      + '<span class="ssr-card-rank" style="background:var(--green);color:#fff;">Q</span>'
+      + '<span class="ssr-card-rank" style="background:var(--green);color:#fff;padding:1px 7px;border-radius:6px;">Q</span>'
       + '<span class="ssr-card-sim" style="background:var(--green-lt);color:var(--green);">' + _t('js.query') + '</span>'
       + '</div>'
       + '<div class="ssr-card-meta">' + _escapeHtml(qLabel) + ' &middot; ' + queryInfo.shape.length + 'pts'

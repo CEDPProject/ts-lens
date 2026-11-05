@@ -41,6 +41,7 @@ function restoreFinderSelection() {
   updateLoadButton();
 
   var loading = loadDatasetColumn(sel.datasetKey, sel.primaryCol, sel.overlayCols || []);
+  if (sel.split) loading.then(function() { _resumeSplit(sel.split); });
   // Discovery 가 군집 대표 파형을 프리셋으로 넘겨 준 경우, 사용자가 다시
   // 세그먼트로 나누고 모양 사전에서 찾아 고르는 수고를 대신 밟아 준다.
   if (sel.preset) loading.then(function() { _resumeFromDiscovery(sel.preset, sel.unit); });
@@ -84,6 +85,45 @@ function _pickPreset(presetKey) {
       if (window.showToast) showToast(_t("finder.discovery_handoff_toast", btn.querySelector('.seg-preset-label').textContent));
     });
 }
+
+/* 언어를 바꾸면 페이지를 새로 읽는다. 고른 데이터와 분할 단위를 넘겨 이어서 쓰게 한다.
+   검색 결과는 다시 찾아야 한다. */
+function _resumeSplit(split) {
+  splitModalOpen();
+  var selector = split.unit
+    ? '.split-preset[data-unit="' + split.unit + '"]:not([disabled])'
+    : '.split-preset[data-minutes="' + split.minutes + '"]:not([disabled])';
+  var pill = document.querySelector(selector);
+  var confirmBtn = $('btnSplitConfirm');
+  if (!pill || !confirmBtn) { if ($('splitModal')) $('splitModal').hidden = true; return; }
+  pill.click();
+  if (!split.unit && !split.minutes && split.len) {   // Custom 은 길이와 이동 폭까지 되살린다
+    var lenEl = $('inputSplitLen'), strideEl = $('inputSplitStride');
+    lenEl.value = split.len;
+    lenEl.dispatchEvent(new Event('input'));
+    if (strideEl && split.stride) {
+      strideEl.value = split.stride;
+      strideEl.dispatchEvent(new Event('input'));
+    }
+  }
+  if (confirmBtn.disabled) { $('splitModal').hidden = true; return; }
+  confirmBtn.click();
+}
+(function() {
+  var link = document.querySelector('a.nav-lang');
+  if (!link) return;
+  link.addEventListener('click', function() {
+    if (!S.datasetKey || !S.primaryCol) return;
+    try {
+      sessionStorage.setItem('finder_restore', JSON.stringify({
+        datasetKey: S.datasetKey,
+        primaryCol: S.primaryCol,
+        overlayCols: S.overlayCols || [],
+        split: S.mode === 'segment' ? _appliedSplit : null,
+      }));
+    } catch (e) {}
+  });
+})();
 
 /* 조건이 참이 될 때까지 짧게 기다린다 (최대 15초). */
 function _waitFor(cond, done, _left) {
@@ -253,9 +293,6 @@ function _populateGlobalDateRange(labels) {
   }
   var startStr = labels[0];
   var endStr = labels[labels.length - 1];
-  // Store full range globally
-  S._dateStartFull = startStr;
-  S._dateEndFull = endStr;
 
   var bar = $('globalInfoBar');
   if (bar) {
@@ -263,25 +300,14 @@ function _populateGlobalDateRange(labels) {
     var de = endStr.replace('T', ' ').slice(0, 19);
     bar.textContent = ds + ' ~ ' + de + '  |  ' + labels.length.toLocaleString() + ' ' + _t('js.pts');
   }
-  var si = $('globalDateStart');
-  var ei = $('globalDateEnd');
-  if (si) { si.value = startStr.slice(0, 19); si.min = startStr.slice(0, 19); si.max = endStr.slice(0, 19); }
-  if (ei) { ei.value = endStr.slice(0, 19); ei.min = startStr.slice(0, 19); ei.max = endStr.slice(0, 19); }
   row.hidden = false;
-}
-
-// Global date range reset button
-if ($('globalDateReset')) {
-  $('globalDateReset').addEventListener('click', function() {
-    if (S._dateStartFull && $('globalDateStart')) $('globalDateStart').value = S._dateStartFull.slice(0, 19);
-    if (S._dateEndFull && $('globalDateEnd')) $('globalDateEnd').value = S._dateEndFull.slice(0, 19);
-  });
 }
 
 /* ── Data loading (auto-use preprocessed data if available) ── */
 function loadDatasetColumn(datasetKey, primaryCol, overlayCols) {
   overlayCols = overlayCols || [];
   _dataInfoUserInteracted = false;
+  _appliedSplit = null;
   showLoading(_t('js.loading_data'));
 
   var body = {
@@ -560,7 +586,6 @@ function resetToEmpty() {
   S._splitMode = false; S._segBackup = null; S._contBackup = null; S._drilldownBackup = null; S._clusterMap = null;
   S._segBoundaries = null; S._gapRanges = []; S._segNames = [];
   S.generatedPattern = null;
-  S._dateStartFull = null; S._dateEndFull = null;
   _queryMode = 'select';  // Reset query mode to default
   if ($('globalDataRange')) $('globalDataRange').hidden = true;
   if ($('fullViewHeatmap')) { $('fullViewHeatmap').innerHTML = ''; $('fullViewHeatmap').hidden = true; }
@@ -592,7 +617,7 @@ BasketManager.onChange(function(counts) {
     var inBk = BasketManager._keySet.has(btn.dataset.bkKey);
     btn.textContent = inBk ? '\u2713' : '+';
     btn.classList.toggle('bk-added', inBk);
-    btn.title = inBk ? 'Remove from Basket' : 'Add to Basket';
+    btn.title = inBk ? _t('js.bk_remove') : _t('js.bk_add');
     var card = btn.closest('.ssr-card, .cls-seg-card, .seg-card, .result-card, .clu-seg-card');
     if (card) card.classList.toggle('in-basket', inBk);
   });

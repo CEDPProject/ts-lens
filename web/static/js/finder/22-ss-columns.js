@@ -174,7 +174,8 @@ document.querySelectorAll('.query-mode').forEach(function(pill) {
 if ($('segSearchInput')) {
   $('segSearchInput').addEventListener('input', updateUnifiedSearchBtn);
   $('segSearchInput').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();   // 여러 줄 칸이지만 Enter 는 지금처럼 검색. 줄바꿈은 Shift+Enter
       if (S.mode === 'continuous') _doTextSearchContinuous();
       else doSegmentSearch();
     }

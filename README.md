@@ -208,6 +208,8 @@ The [Korean guide](docs/GUIDE.ko.md) covers operation, backup, the full API list
 
 Settings are YAML files in [config/](config/). Restart after editing.
 
+To keep machine-specific values out of git, put them in `config/local/` with the same relative path, for example `config/local/model/text_ts.yaml`. That folder is git-ignored. Its values are merged over the tracked file. Dictionaries merge key by key, any other value replaces the tracked one, and `null` removes the key. If `config/local/custom_presets/` exists, presets saved from the UI go there, and a dataset with no file in that folder still reads the tracked file in `config/custom_presets/`.
+
 | File | Controls |
 |---|---|
 | [config/app.yaml](config/app.yaml) | Host and port, CSV rules, segments, preprocessing, clustering, login, external LLM |
@@ -224,6 +226,7 @@ Settings are YAML files in [config/](config/). Restart after editing.
 | `TS_PATTERN_SECRET_KEY` | Session signing key | Random per process |
 | `TS_PATTERN_USERS_FILE` | Login accounts | `config/local/users.yaml` |
 | `TS_PATTERN_EXTERNAL_LLM_FILE` | External LLM settings | `config/local/external_llm.json` |
+| `TS_PATTERN_LOCAL_CONFIG_DIR` | Machine-local settings | `config/local` |
 
 </details>
 

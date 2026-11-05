@@ -49,7 +49,7 @@ function loadSegmentMode(presetData) {
     '</div>';
 
   // load segment data (including overlay columns)
-  showLoading('Loading segments...');
+  showLoading(_t('js.loading_segments'));
   var segUrl = '/api/segments/' + S.datasetKey + '/' + S.primaryCol;
   if (S.overlayCols && S.overlayCols.length > 0) {
     segUrl += '?overlay_cols=' + encodeURIComponent(S.overlayCols.join(','));
@@ -76,7 +76,7 @@ function loadSegmentMode(presetData) {
 function reloadSegmentsWithTimeUnit(timeUnit) {
   if (!S.datasetKey || !S.primaryCol) return;
 
-  showLoading(timeUnit === 'none' ? 'Loading original segments...' : 'Splitting by ' + timeUnit + '...');
+  showLoading(timeUnit === 'none' ? _t('js.loading_original_segments') : _t('js.splitting_by', timeUnit));
 
   var segUrl = '/api/segments/' + S.datasetKey + '/' + S.primaryCol;
   var params = [];
@@ -138,7 +138,7 @@ function drilldownToSource(sourceKey, sourceLabel) {
     sourceLabel: sourceLabel,
   };
 
-  showLoading('Loading source...');
+  showLoading(_t('js.loading_source'));
 
   var body = {
     dataset_key: S.datasetKey,
@@ -435,7 +435,7 @@ function drawSegmentGrid() {
     var _segInBk = BasketManager._keySet.has(_segBkKey);
     var segBkBtn = document.createElement('button');
     segBkBtn.className = 'bk-add-btn seg-bk-btn' + (_segInBk ? ' bk-added' : '');
-    segBkBtn.title = _segInBk ? 'Remove from Basket' : 'Add to Basket';
+    segBkBtn.title = _segInBk ? _t('js.bk_remove') : _t('js.bk_add');
     segBkBtn.textContent = _segInBk ? '\u2713' : '+';
     segBkBtn.dataset.bkKey = _segBkKey;
     if (_segInBk) { card.classList.add('in-basket'); }
@@ -745,13 +745,13 @@ function searchSegments() {
     _segPts = S.segments[0].values.length;
   }
   var segTips = [
-    'Comparing ' + _segPts + 'pts query against ' + (_segCount - 1) + ' segments 1:1',
-    'Computing similarity for each segment using ' + S.method + ' distance...',
-    'Normalizing scales with z-score...',
-    'Sorting results by similarity...',
+    _t('js.tip_compare_query', _segPts, _segCount - 1),
+    _t('js.tip_compute_similarity', S.method),
+    _t('js.tip_normalize'),
+    _t('js.tip_sort'),
   ];
-  if (_segPts > 500) segTips.push('Segment ' + _segPts + 'pts \u2192 auto-downsampled to 500pts');
-  showLoading('Comparing segments...', segTips);
+  if (_segPts > 500) segTips.push(_t('js.tip_segment_downsample', _segPts));
+  showLoading(_t('js.comparing_segments'), segTips);
 
   // split mode vs DB segment mode
   var url, bodyData;
@@ -897,7 +897,7 @@ $('btnSegConcat').addEventListener('click', function() {
   }
 
   if (!S.datasetKey || !S.primaryCol) return;
-  showLoading('Concatenating segments...');
+  showLoading(_t('js.concatenating_segments'));
 
   var concatUrl = '/api/concat_segments/' + S.datasetKey + '/' + S.primaryCol;
   if (S.overlayCols && S.overlayCols.length > 0) {

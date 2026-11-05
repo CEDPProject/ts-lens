@@ -15,10 +15,13 @@ from __future__ import annotations
 import logging
 import re
 
+from flask import has_request_context
+
 from backend import runtime_state
+from backend.i18n import get_lang
 
 from backend.app_config import (
-    cfg, cfg_text_ts_raw, save_text_ts_config, cfg_prompts,
+    cfg, cfg_text_ts, cfg_text_ts_raw, save_text_ts_config, cfg_prompts,
     cfg_lexicon_ko_raw,
 )
 
@@ -401,6 +404,13 @@ def get_status(model_key: str | None = None,
     }
 
 
+def _model_description(model: dict) -> str:
+    """화면 언어에 맞는 모델 설명. 영어 설명이 없으면 기본 설명을 쓴다."""
+    if has_request_context() and get_lang() == "en" and model.get("description_en"):
+        return model["description_en"]
+    return model.get("description", "")
+
+
 def list_models(task: str | None = None) -> list[dict]:
     """사용 가능한 모델 목록 반환.
 
@@ -426,7 +436,7 @@ def list_models(task: str | None = None) -> list[dict]:
             "key": key,
             "provider": provider,
             "model_id": m.get("model_id", key),
-            "description": m.get("description", ""),
+            "description": _model_description(m),
             "supports": m.get("supports", [TASK_TEXT_TO_TS, TASK_TS_TO_TEXT]),
             "configured": True,
             "cpu_compatible": cpu_compatible,
@@ -502,6 +512,31 @@ def get_ts_description_multi_prompt() -> str:
 # ─── LLM Call ────────────────────────────────────────────────
 
 
+def _text_fallback_for_chatts(lcfg: dict, task: str | None) -> tuple[str, str, dict]:
+    """ChatTS 가 선택된 상태에서 글만 보내야 할 때 대신 쓸 (provider, model_id, pcfg).
+
+    ChatTS 는 시계열 입력이 없으면 400 을 돌려준다. 같은 작업을 지원하고 지금 응답하는
+    글 LLM 을 고르고, 없으면 builtin 을 돌려 통계 결과만 쓰게 한다.
+    """
+    text_providers = ("vllm", "cpu_llm", "ollama", "anthropic", "openai_compat", "huggingface")
+    for key, model in _filtered_models(lcfg, task=task).items():
+        provider = model.get("provider", "")
+        if provider not in text_providers or not runtime_state.provider_allowed(provider):
+            continue
+        fallback, model_id, pcfg = _resolve_model(lcfg, key, task=task)
+        reachable, _reason = _provider_reachable(fallback, pcfg)
+        if reachable:
+            logger.info(f"ChatTS text-only call -> fallback model {key}")
+            return fallback, model_id, pcfg
+    logger.warning("ChatTS text-only call: no reachable text LLM; statistics only")
+    return "builtin", "", {}
+
+
+def _gen_temperature(key: str) -> float:
+    """text_ts.yaml temperatures.<key>. 0 이면 같은 입력에 항상 같은 결과를 낸다."""
+    return float(cfg_text_ts(f"temperatures.{key}"))
+
+
 def call_llm(user_message: str, context: str = "",
              model_key: str | None = None,
              system_prompt: str | None = None,
@@ -529,10 +564,12 @@ def call_llm(user_message: str, context: str = "",
 
     messages = [{"role": "user", "content": content}]
 
+    if provider == "chatts" and not ts_arrays:
+        provider, model_id, pcfg = _text_fallback_for_chatts(cfg, task)
     if provider == "builtin":
         return ""
     if provider == "chatts":
-        return _call_chatts(ts_arrays or [], content, pcfg, temperature)
+        return _call_chatts(ts_arrays, content, pcfg, temperature)
     elif provider in {"vllm", "cpu_llm"}:
         return _call_vllm(messages, pcfg, sp, temperature, max_tokens=max_tokens)
     elif provider == "ollama":
@@ -604,7 +641,7 @@ def generate_paraphrases(nl_text: str, n: int = 3,
 
     try:
         raw = call_llm(user_msg, model_key=model_key,
-                       system_prompt=system_prompt, temperature=0.5,
+                       system_prompt=system_prompt, temperature=_gen_temperature("paraphrase"),
                        task=TASK_TEXT_TO_TS, max_tokens=512)
     except Exception as e:
         logger.warning(f"Paraphrase 생성 실패: {e}")
@@ -938,14 +975,14 @@ def generate_pattern_shape(nl_text: str, length: int = 24,
     provider, model_id, pcfg = _resolve_model(cfg, model_key, task=TASK_TEXT_TO_TS)
     try:
         if provider == "chatts":
-            raw = _call_chatts_generate_shape(nl_text, length, pcfg)
+            raw = _call_chatts_generate_shape(nl_text, length, pcfg, _gen_temperature("shape"))
         else:
             # 출력은 length개 숫자 + 짧은 JSON 래퍼뿐 — 토큰 상한을 길이에 맞춰
             # 좁히면 모델이 토큰 한계까지 장황하게 생성하는 것을 막아 지연을 크게 줄인다.
             # (잘려도 _salvage_shape 가 values 를 복구한다.)
             gen_max_tokens = min(512, max(128, generation_length * 6 + 80))
             raw = call_llm(user_content, model_key=model_key,
-                           system_prompt=system_prompt, temperature=0.3,
+                           system_prompt=system_prompt, temperature=_gen_temperature("shape"),
                            task=TASK_TEXT_TO_TS, max_tokens=gen_max_tokens)
     except Exception as e:
         deterministic = _deterministic_shape_from_text(nl_text, length)
@@ -1186,11 +1223,11 @@ def describe_segment(
     if provider == "builtin":
         raw = ""
     elif provider == "chatts":
-        raw = _call_chatts_describe(arr_clean, user_content, analysis, pcfg)
+        raw = _call_chatts_describe(arr_clean, user_content, analysis, pcfg, _gen_temperature("describe"))
     else:
         system_prompt = get_ts_description_prompt()
         raw = call_llm(user_content, model_key=model_key,
-                       system_prompt=system_prompt, temperature=0.2,
+                       system_prompt=system_prompt, temperature=_gen_temperature("describe"),
                        task=TASK_TS_TO_TEXT, max_tokens=int(cfg("llm.describe_max_tokens")))
 
     parsed = _extract_json(raw, require_keys=("summary", "shape", "description"))
@@ -1394,7 +1431,7 @@ def describe_segment_multi(
 
     raw = "" if provider == "builtin" else call_llm(
         user_content, model_key=model_key, system_prompt=system_prompt,
-        temperature=0.2, task=TASK_TS_TO_TEXT, ts_arrays=ts_arrays)
+        temperature=_gen_temperature("describe"), task=TASK_TS_TO_TEXT, ts_arrays=ts_arrays)
 
     parsed = _extract_json(raw)
     situation = parsed.get("situation", "") if parsed else ""

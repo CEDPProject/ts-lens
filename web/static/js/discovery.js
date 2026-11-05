@@ -120,8 +120,13 @@
     cfg.normalize = !($('cfgNormalize') && $('cfgNormalize').value === 'off');
     var kMin = parseInt($('cfgKMin') && $('cfgKMin').value, 10);
     var kMax = parseInt($('cfgKMax') && $('cfgKMax').value, 10);
-    cfg.kMin = isNaN(kMin) ? 3 : Math.max(2, Math.min(20, kMin));
-    cfg.kMax = isNaN(kMax) ? 10 : Math.max(cfg.kMin, Math.min(20, kMax));
+    kMin = isNaN(kMin) ? 3 : Math.max(2, Math.min(20, kMin));
+    kMax = isNaN(kMax) ? 10 : Math.max(2, Math.min(20, kMax));
+    // 12-3 처럼 거꾸로 넣으면 뜻대로 바꿔 쓰고, 고친 값을 칸에도 보여 준다.
+    cfg.kMin = Math.min(kMin, kMax);
+    cfg.kMax = Math.max(kMin, kMax);
+    if ($('cfgKMin')) $('cfgKMin').value = cfg.kMin;
+    if ($('cfgKMax')) $('cfgKMax').value = cfg.kMax;
   }
 
   function setProgress(pct, label) {
@@ -730,6 +735,12 @@
     el.innerHTML = items.map(function (it) {
       return '<div><span>' + it[0] + '</span><strong>' + it[1] + '</strong></div>';
     }).join('');
+    // 묶음 수와 추천 수가 다르면 그 이유를 적는다. 서로 다른 패턴만 최대 6개 추천한다.
+    var bestK = state.bestTrial && state.bestTrial.k;
+    if (bestK && state.recommendations.length && state.recommendations.length < bestK) {
+      el.innerHTML += '<p class="discovery-summary-note">' +
+        escapeHtml(_t('finder.discovery_sum_note', state.recommendations.length, bestK)) + '</p>';
+    }
   }
 
   function fmtTs(ts) {
@@ -771,7 +782,9 @@
         '</div>' +
         '<span>' + rec.score + '</span>' +
         '</div>' +
-        '<input class="discovery-card-label" data-rec="' + rec.idx + '" value="' + escapeHtml(rec.label || rec.shape) + '">' +
+        // 이름이 카드 폭보다 길면 CSS 가 '…' 로 줄이므로 전체 이름을 툴팁으로 단다.
+        '<input class="discovery-card-label" data-rec="' + rec.idx + '" value="' + escapeHtml(rec.label || rec.shape) +
+        '" title="' + escapeHtml(rec.label || rec.shape) + '">' +
         '<div class="discovery-card-chart" id="discoveryCardChart_' + rec.idx + '"></div>' +
         '<div class="discovery-card-meta">' +
         '<span>' + escapeHtml(_t('finder.discovery_card_coverage', rec.ratio)) + '</span>' +
@@ -817,6 +830,7 @@
       input.addEventListener('input', function () {
         var rec = findRec(parseInt(input.dataset.rec, 10));
         if (rec) rec.label = input.value.trim() || rec.shape;
+        if (rec) input.title = rec.label;
         if (state.selectedIdx === rec.idx && $('inspectorLabel')) $('inspectorLabel').value = rec.label;
       });
     });
@@ -923,6 +937,14 @@
       paper_bgcolor: 'transparent',
       plot_bgcolor: 'transparent',
     }, { displayModeBar: false, responsive: true });
+    // responsive 는 창 크기 변화에만 반응한다. 카드는 그려진 뒤 화면 배치가 끝나며 넓어지므로
+    // (1880px 창에서 목록 폭 1474 → 1614) 칸 크기 변화를 직접 지켜 차트 폭을 다시 맞춘다.
+    if (window.ResizeObserver && !el._tsResizeObs) {
+      el._tsResizeObs = new ResizeObserver(function () {
+        if (el.data && el.offsetWidth) Plotly.Plots.resize(el);
+      });
+      el._tsResizeObs.observe(el);
+    }
   }
 
   function findRec(idx) {
@@ -1161,7 +1183,7 @@
     if (!rec || !$('inspectorLabel')) return;
     rec.label = $('inspectorLabel').value.trim() || rec.shape;
     var cardInput = document.querySelector('.discovery-card-label[data-rec="' + rec.idx + '"]');
-    if (cardInput) cardInput.value = rec.label;
+    if (cardInput) { cardInput.value = rec.label; cardInput.title = rec.label; }
   }
 
   // Save a single recommendation as a custom preset. Used by the per-card

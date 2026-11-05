@@ -453,7 +453,7 @@
 
 .lb-card-check {
   position: absolute;
-  top: 8px;
+  top: 14px;
   left: 8px;
   z-index: 2;
   accent-color: var(--green);
@@ -461,13 +461,16 @@
 
 .lb-card-header {
   display: flex;
+  flex-wrap: wrap;   /* 제목과 시간이 한 줄에 안 들어가면 시간을 다음 줄로 내린다 */
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
-  gap: 8px;
+  gap: 1px 8px;
+  padding-left: 20px; /* 왼쪽 위 체크박스(.lb-card-check) 자리. 없으면 데이터셋 이름을 덮는다 */
 }
 
 .lb-card-meta {
+  max-width: 100%;
   font-size: .7rem;
   font-weight: 600;
   color: var(--text2);
@@ -477,6 +480,7 @@
 }
 
 .lb-card-time {
+  max-width: 100%;
   font-size: .65rem;
   color: var(--text3);
   white-space: nowrap;

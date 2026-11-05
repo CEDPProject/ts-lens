@@ -125,6 +125,7 @@ def execute_preprocessing(dataset_key: str, options: dict) -> dict:
             conn.rollback()
         except Exception:
             pass
-        return {"error": f"{type(e).__name__}: {e}"}
+        # ValueError 는 사용자가 고칠 수 있는 입력 문제라 문구만 보여 준다.
+        return {"error": str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"}
     finally:
         conn.close()

@@ -14,13 +14,20 @@ $('btnResetZoom').addEventListener('click', function() {
 });
 
 /* ── Settings ──────────────────────────────────────────────────── */
+/* 이번 검색에 Z-score 가 적용되는가. Sketch·Describe·Shapes 는 토글과 상관없이 항상 적용된다. */
+function _zscoreApplied() {
+  var mode = typeof _queryMode === 'undefined' ? 'select' : _queryMode;
+  if (mode === 'preset' || mode === 'text' || mode === 'sketch') return true;
+  return !!($('chkNorm') && $('chkNorm').checked);
+}
+
 /* ── Search settings summary chip (collapsed header) ──────────── */
 function updateDetailSummary() {
   var el = $('searchDetailSummary');
   if (!el) return;
   var names = { euclidean: 'Euclidean', cosine: 'Cosine', dtw: 'DTW' };
   var parts = [names[S.method] || S.method];
-  if ($('chkNorm') && $('chkNorm').checked) parts.push('Z-score');
+  if (_zscoreApplied()) parts.push('Z-score');
   if (S.filterMode === 'threshold') {
     parts.push(($('sliderThreshold') ? $('sliderThreshold').value : 50) + '%');
   } else {
@@ -264,7 +271,7 @@ function buildSettingsTags() {
   var methodNames = { euclidean: 'Euclidean', cosine: 'Cosine', dtw: 'DTW' };
   var tags = [];
   tags.push(methodNames[S.method] || S.method);
-  tags.push(($('chkNorm') && $('chkNorm').checked) ? 'Z-score' : 'Raw');
+  tags.push(_zscoreApplied() ? 'Z-score' : 'Raw');
   if (S.filterMode === 'threshold') {
     tags.push('>=' + ($('sliderThreshold') ? $('sliderThreshold').value : 50) + '%');
   } else {

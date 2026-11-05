@@ -259,7 +259,7 @@ function _bkBtnHtml(info) {
   var key = BasketManager._makeKey(info);
   var inBk = BasketManager._keySet.has(key);
   return '<button class="bk-add-btn' + (inBk ? ' bk-added' : '') + '" data-bk-key="'
-    + key.replace(/"/g, '&quot;') + '" title="' + (inBk ? 'Remove from Basket' : 'Add to Basket') + '"'
+    + key.replace(/"/g, '&quot;') + '" title="' + (inBk ? _t('js.bk_remove') : _t('js.bk_add')) + '"'
     + '>' + (inBk ? '\u2713' : '+') + '</button>';
 }
 function _bkWireBtn(btn, info) {
@@ -359,11 +359,11 @@ function _bkAddAllBtnSync(btn, keys) {
   }
   btn.disabled = false;
   if (allIn) {
-    btn.textContent = btn._bkShowCount ? '- Remove All (' + btn._bkCount + ')' : '- All';
+    btn.textContent = btn._bkShowCount ? _t('js.bk_remove_all', btn._bkCount) : _t('js.bk_remove_all_short');
     btn.classList.add('bk-removeall');
     btn.classList.remove('bk-added');
   } else {
-    btn.textContent = btn._bkShowCount ? '+ Add All (' + btn._bkCount + ')' : '+ All';
+    btn.textContent = btn._bkShowCount ? _t('js.bk_add_all', btn._bkCount) : _t('js.bk_add_all_short');
     btn.classList.remove('bk-removeall', 'bk-added');
   }
 }
@@ -461,7 +461,7 @@ var BasketPanel = {
               + (item.similarity != null ? '<div class="bp-item-range">' + _t('basket.similarity') + ' ' + (Number(item.similarity) * 100).toFixed(1) + '%'
                 + (item.search_method ? ' · ' + _t('basket.method') + ' ' + item.search_method : '') + '</div>' : '')
               + '</div>'
-              + '<button class="bp-item-del" title="Remove">&times;</button>'
+              + '<button class="bp-item-del" title="' + _t('js.remove_item') + '">&times;</button>'
               + '</div>';
           });
           html += '</div>';

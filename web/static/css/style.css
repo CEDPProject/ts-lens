@@ -174,7 +174,8 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   transition:all .15s; line-height:1; padding:0; flex-shrink:0;
 }
 .bk-add-btn:hover { background:var(--green); color:#fff; }
-.bk-add-btn.bk-added { background:var(--green); color:#fff; border-color:var(--green); cursor:default; opacity:.7; }
+.bk-add-btn.bk-added { background:var(--green); color:#fff; border-color:var(--green); cursor:pointer; opacity:.85; } /* 다시 누르면 빠지는 토글이다 */
+.bk-add-btn.bk-added:hover { opacity:1; }
 .seg-bk-btn { position:absolute; top:6px; right:6px; z-index:2; }
 /* In-basket visual indicator */
 .ssr-card.in-basket, .cls-seg-card.in-basket { border-left:3px solid var(--green); background:rgba(15,118,110,0.03); }
@@ -187,7 +188,7 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   cursor:pointer; white-space:nowrap; transition:all .15s;
 }
 .bk-addall-btn:hover { background:var(--green); color:#fff; }
-.bk-addall-btn.bk-added { background:var(--green); color:#fff; opacity:.7; cursor:default; }
+.bk-addall-btn.bk-added { background:var(--green); color:#fff; opacity:.85; cursor:pointer; }
 .bk-addall-btn.bk-removeall { border-color:var(--red); color:var(--red); }
 .bk-addall-btn.bk-removeall:hover { background:var(--red); color:#fff; }
 .ssr-addall-bar { grid-column:1/-1; display:flex; justify-content:flex-end; padding:4px 0 8px; }
@@ -532,6 +533,11 @@ code, kbd, pre, .mono { font-family: var(--mono); }
 .form-input-sm { width:88px!important;padding:5px 8px;font-size:.82rem;text-align:center; }
 /* 정규화 선택지는 뜻을 담은 문구라 88px 안에서 잘린다 — 이 칸만 넓힌다. */
 #cfgNormalize { width:154px!important;text-align:left; }
+/* 순위 선택지('distinct shape', 'frequent regime')도 88px 에선 잘린다. */
+#cfgRank { width:154px!important;text-align:left; }
+/* 라벨 옆에 두면 칸이 19px 로 눌려 모델 이름이 안 보였다. 라벨 아래 전체 폭으로 둔다. */
+#llmTextQuerySelect { width:100%!important;text-align:left; }
+#segSearchInput { display:block;resize:vertical;line-height:1.4;min-height:66px; }
 
 /* 폼 */
 .form-group { margin-bottom:12px; }
@@ -557,6 +563,8 @@ code, kbd, pre, .mono { font-family: var(--mono); }
 
 .method-pills { display:flex;gap:3px;background:var(--surface3);border-radius:var(--r-sm);padding:3px;flex-wrap:wrap; }
 .method-pill { flex:1 1 60px;min-width:60px;white-space:nowrap;word-break:keep-all;padding:6px 6px;border-radius:6px;font-size:.74rem;font-weight:600;cursor:pointer;border:1px solid var(--border2);background:var(--surface);color:var(--text3);font-family:var(--sans);transition:all .15s;text-align:center; }
+/* 글자 길이가 다른 두 버튼. 60px 기준이면 'Similarity Threshold' 가 버튼 밖으로 나간다. */
+.method-pill.filter-mode { flex:1 1 auto; }
 .method-pill:hover { color:var(--text);border-color:var(--border2);background:var(--surface2); }
 .method-pill.active { background:var(--text);color:#fff;border-color:var(--text); }
 .method-pill:disabled { opacity:.4;cursor:not-allowed;border-color:var(--border); }
@@ -720,6 +728,9 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   font-family:var(--mono);font-size:.74rem;color:var(--text2);
 }
 .cqb-actions { flex-shrink:0;display:flex;gap:6px;align-items:center; }
+/* 좁은 화면에서 해석 버튼이 칸 밖으로 잘리지 않게 다음 줄로 내린다. */
+#chartQueryBar, #chartQueryBar .cqb-actions { flex-wrap:wrap; }
+#chartQueryBar .cqb-actions { margin-left:auto; }
 .cqb-range {
   font-weight:600;color:var(--text);
   max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -872,6 +883,8 @@ code, kbd, pre, .mono { font-family: var(--mono); }
 
 /* ── 결과 카드 정보 ── */
 .ri-top { display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1; }
+/* 오른쪽 아래 + 버튼 자리를 비우고, 날짜는 잘리지 않게 줄바꿈한다. */
+.result-card .ri-label { white-space:normal;padding-right:26px; }
 .ri-rank { font-family:var(--mono);font-size:.74rem;font-weight:700; }
 .ri-sim { font-family:var(--mono);font-size:.82rem;font-weight:700;margin-left:auto; }
 .ri-label { font-size:.68rem;color:var(--text3);font-family:var(--mono);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
@@ -1048,14 +1061,16 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   font-family:var(--mono); font-size:.76rem; font-weight:700;
   color:var(--amber); flex-shrink:0;
 }
+/* 순위·Query 배지는 왼쪽 위. 오른쪽 위는 바구니 +/✓ 버튼(.seg-bk-btn, top 6 right 6, z-index 2) 자리라
+   같은 곳에 두면 배지가 버튼 밑에 깔려 '#1'·'Query' 가 겹쳐 보였다. */
 .seg-card-rank {
-  position:absolute; top:6px; right:8px;
+  position:absolute; top:6px; left:8px;
   font-family:var(--mono); font-size:.65rem; font-weight:700;
   color:#fff; background:var(--amber); padding:2px 7px; border-radius:10px;
   box-shadow:0 1px 3px rgba(0,0,0,.15);
 }
 .seg-card-query-badge {
-  position:absolute; top:6px; right:8px;
+  position:absolute; top:6px; left:8px;
   font-size:.65rem; font-weight:700; color:#fff;
   background:var(--green); padding:2px 8px; border-radius:10px;
   box-shadow:0 1px 3px rgba(0,0,0,.15);
@@ -1183,7 +1198,12 @@ code, kbd, pre, .mono { font-family: var(--mono); }
 ::-webkit-scrollbar-thumb:hover { background:rgba(128,128,128,.2); }
 
 .js-plotly-plot .plotly .modebar { top:4px !important;right:4px !important; }
-.js-plotly-plot .plotly .modebar-btn { font-size:14px !important; }
+.js-plotly-plot .plotly .modebar-btn { font-size:15px !important; padding:3px 4px !important; }
+/* Plotly 는 버튼 그림을 <svg class="icon"> 으로 그린다. 위의 앱 .icon(24px 둥근 녹색 네모)이 거기에 걸려
+   아이콘이 네모로 덮이므로 modebar 안에서는 되돌린다. 그룹 상자에는 테두리를 주어 버튼 묶음이 보이게 한다. */
+.js-plotly-plot .plotly .modebar-btn svg.icon { width:1em !important;height:1em !important;background:transparent !important;border-radius:0;display:inline-block;flex-shrink:0; }
+.js-plotly-plot .plotly .modebar-group { border:1px solid rgba(17,19,24,.14);border-radius:7px;padding:1px 3px !important;margin-left:4px;box-shadow:0 1px 2px rgba(0,0,0,.06); }
+.js-plotly-plot .plotly .modebar-btn.active path, .js-plotly-plot .plotly .modebar-btn:hover path { fill:var(--green, #059669) !important; }
 
 /* ════════════════════════════════════════════════════════════════
    반응형
@@ -2621,6 +2641,12 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   font-size: .92rem;
   line-height: 1.1;
 }
+.discovery-summary-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text3);
+  font-size: .68rem;
+}
 .discovery-results-panel {
   min-height: 560px;
 }
@@ -2638,11 +2664,13 @@ code, kbd, pre, .mono { font-family: var(--mono); }
 .discovery-card-grid {
   display: grid;
   /* Fit as many cards as possible (3+ on a normal width) instead of fixed 2. */
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  /* auto-fill 200px 는 카드가 5장이어도 칸을 7~8개 만들어 카드가 좁아지고 이름·버튼이 잘렸다.
+     auto-fit 으로 빈 칸을 접어 카드가 줄 폭을 나눠 쓰게 하고, 최소 폭을 240px 로 올린다. */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
   /* Show roughly one row of cards, then scroll — keeps the panel short so the
-     inspector below stays visible. */
-  max-height: 330px;
+     inspector below stays visible. 330px 는 카드 한 장(약 360px)보다 낮아 설명 줄이 잘렸다. */
+  max-height: 440px;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -2671,9 +2699,11 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   gap: 6px;
   margin-bottom: 8px;
 }
-/* Score chip sits on the first line (right), the two action buttons wrap to a
-   full-width row below so they never overflow a narrow card. */
-.discovery-card-top > span { order: 1; margin-left: auto; }
+/* 첫 줄: [Save preset][Add basket][점수], 둘째 줄: [Search with this pattern] 전체 폭.
+   버튼 묶음(.discovery-card-actions)은 줄바꿈 없는 flex 라 세 버튼이 한 줄에 눌려
+   앞의 두 버튼이 14px 로 짓눌리고 글자가 겹쳤다. 묶음을 display: contents 로 풀어
+   버튼과 점수가 .discovery-card-top 의 줄바꿈 flex 에 직접 놓이게 한다. */
+.discovery-card-top > span { order: 3; flex: none; margin-left: auto; }
 .discovery-card-top label {
   display: inline-flex;
   align-items: center;
@@ -2684,18 +2714,13 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   cursor: pointer;
 }
 .discovery-card-actions {
-  display: flex;
-  flex-wrap: wrap;   /* tofinder(flex-basis 100%) 가 다음 줄로 내려가야 두 버튼이 눌리지 않는다 */
-  gap: 6px;
-  flex: 1 1 100%;
-  order: 2;
-  min-width: 0;
+  display: contents;
 }
 .discovery-card-save,
 .discovery-card-basket,
 .discovery-card-tofinder {
-  flex: 1 1 0;
-  min-width: 0;
+  /* 글자 폭 아래로는 줄지 않는다(min-width auto). 자리가 모자라면 점수 칩이 다음 줄로 내려간다. */
+  flex: 1 1 auto;
   padding: 4px 6px;
   border-radius: 7px;
   background: #fff;
@@ -2706,15 +2731,15 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   white-space: nowrap;
   transition: background .12s, color .12s;
 }
-.discovery-card-save { border: 1px solid #0F766E; color: #0F766E; }
+.discovery-card-save { order: 1; border: 1px solid #0F766E; color: #0F766E; }
 .discovery-card-save:hover { background: #0F766E; color: #fff; }
-.discovery-card-basket { border: 1px solid #B45309; color: #B45309; }
+.discovery-card-basket { order: 2; border: 1px solid #B45309; color: #B45309; }
 .discovery-card-basket:hover { background: #B45309; color: #fff; }
 .discovery-card-save:disabled,
 .discovery-card-basket:disabled,
 .discovery-card-tofinder:disabled { opacity: .7; cursor: default; }
 /* 군집 대표를 그대로 질의로 되쓰는 버튼 — 순환의 마지막 고리라 강조한다. */
-.discovery-card-tofinder { border: 1px solid #6D28D9; color: #fff; background: #6D28D9; flex-basis: 100%; }
+.discovery-card-tofinder { order: 4; border: 1px solid #6D28D9; color: #fff; background: #6D28D9; flex-basis: 100%; }
 .discovery-card-tofinder:hover { background: #5B21B6; border-color: #5B21B6; }
 .discovery-card-save.is-saved {
   border-color: #16A34A;
@@ -2751,6 +2776,8 @@ code, kbd, pre, .mono { font-family: var(--mono); }
   line-height: 1.25;
   outline: none;
 }
+/* 카드 이름은 한 줄 입력칸이라 줄바꿈이 안 된다. 넘치면 '…' 로 줄이고 전체 이름은 title 툴팁으로 보인다. */
+.discovery-card-label { text-overflow: ellipsis; }
 .discovery-card-label:focus,
 .discovery-inspector-label:focus {
   background: var(--surface2);

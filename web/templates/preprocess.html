@@ -636,7 +636,7 @@
           <div class="pp-step-desc">{{ t.preprocess.step1_desc }}</div>
         </div>
         <span class="pp-step-category cleaning">{{ t.preprocess.cat_cleaning }}</span>
-        <button class="pp-step-toggle" id="ppToggleExtreme" onclick="event.stopPropagation();ppFlipToggle('extreme')"></button>
+        <button class="pp-step-toggle" id="ppToggleExtreme" aria-label="{{ t.preprocess.step1_name }}" onclick="event.stopPropagation();ppFlipToggle('extreme')"></button>
       </div>
       <div class="pp-step-settings">
         <!-- 택1 라디오 -->
@@ -700,7 +700,7 @@
           <div class="pp-step-desc">{{ t.preprocess.step2_desc }}</div>
         </div>
         <span class="pp-step-category fill">{{ t.preprocess.cat_fill }}</span>
-        <button class="pp-step-toggle" id="ppToggleGaps" onclick="event.stopPropagation();ppFlipToggle('gaps')"></button>
+        <button class="pp-step-toggle" id="ppToggleGaps" aria-label="{{ t.preprocess.step2_name }}" onclick="event.stopPropagation();ppFlipToggle('gaps')"></button>
       </div>
       <div class="pp-step-settings">
         <div class="pp-step-setting-row" style="color:var(--text3);font-size:.74rem;">
@@ -718,7 +718,7 @@
           <div class="pp-step-desc">{{ t.preprocess.step3_desc }}</div>
         </div>
         <span class="pp-step-category cleaning">{{ t.preprocess.cat_interpolate }}</span>
-        <button class="pp-step-toggle" id="ppToggleInterp" onclick="event.stopPropagation();ppFlipToggle('interp')"></button>
+        <button class="pp-step-toggle" id="ppToggleInterp" aria-label="{{ t.preprocess.step3_name }}" onclick="event.stopPropagation();ppFlipToggle('interp')"></button>
       </div>
       <div class="pp-step-settings">
         <div class="pp-step-setting-row">
@@ -737,6 +737,7 @@
 
   <!-- 실행 -->
   <div class="pp-action-bar" id="ppActionBar" hidden>
+    {% if current_user and current_user.role != 'admin' %}<style>#btnPpExecute,#btnPpDelete{display:none!important;}</style>{% endif %}
     <button class="pp-btn-execute" id="btnPpExecute" disabled>{{ t.preprocess.execute }}</button>
     <span style="font-size:.76rem;color:var(--text3);" id="ppActionHint">{{ t.preprocess.enable_hint }}</span>
   </div>
@@ -835,17 +836,17 @@ function ppUpdateClampHint() {
   var hint = document.getElementById('ppClampKHint');
   var label = document.getElementById('ppClampKLabel');
   if (method === 'iqr') {
-    label.textContent = 'k coefficient';
+    label.textContent = _t('preprocess.k_coeff');
     kInput.value = 3.0; kInput.min = 1; kInput.max = 10; kInput.step = 0.5;
-    hint.textContent = 'Q1-k*IQR ~ Q3+k*IQR (1.5=normal, 3.0=loose)';
+    hint.textContent = _t('preprocess.iqr_hint');
   } else if (method === 'percentile') {
-    label.textContent = 'Trim %';
+    label.textContent = _t('preprocess.percentile_pct');
     kInput.value = 1.0; kInput.min = 0.1; kInput.max = 10; kInput.step = 0.5;
-    hint.textContent = 'Trim top/bottom X% (1=1%, 5=5%)';
+    hint.textContent = _t('preprocess.trim_hint');
   } else {
-    label.textContent = 'k (sigma)';
+    label.textContent = _t('preprocess.k_sigma');
     kInput.value = 3.0; kInput.min = 1; kInput.max = 10; kInput.step = 0.5;
-    hint.textContent = 'mean +/- k*std (2=95%, 3=99.7%)';
+    hint.textContent = _t('preprocess.sigma_hint');
   }
 }
 document.getElementById('ppClampMethod').addEventListener('change', ppUpdateClampHint);
@@ -1274,7 +1275,7 @@ function ppUpdateExecuteBtn() {
     if (!_dsKey) return;
     var btn = this;
     btn.disabled = true;
-    btn.textContent = 'Processing...';
+    btn.textContent = _t('preprocess.processing');
     document.getElementById('ppLoading').hidden = false;
     document.getElementById('ppLoadingText').textContent = _t('preprocess.running');
 
@@ -1312,7 +1313,7 @@ function ppUpdateExecuteBtn() {
     .then(function(data) {
       document.getElementById('ppLoading').hidden = true;
       btn.disabled = false;
-      btn.textContent = 'Run Preprocessing';
+      btn.textContent = _t('preprocess.execute');
       if (data.error) { alert(data.error); return; }
       showResult(data.summary);
       loadStatus();
@@ -1336,8 +1337,8 @@ function ppUpdateExecuteBtn() {
     .catch(function(err) {
       document.getElementById('ppLoading').hidden = true;
       btn.disabled = false;
-      btn.textContent = 'Run Preprocessing';
-      alert('Preprocessing failed: ' + err.message);
+      btn.textContent = _t('preprocess.execute');
+      alert(_t('js.pp_failed', err.message));
     });
   });
 
@@ -1464,7 +1465,7 @@ function ppUpdateExecuteBtn() {
   // ── 전처리 삭제 ──
   document.getElementById('btnPpDelete').addEventListener('click', function() {
     if (!_dsKey) return;
-    if (!confirm('Delete preprocessed data and revert to original?')) return;
+    if (!confirm(_t('js.pp_confirm_delete'))) return;
     fetch('/api/preprocess/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

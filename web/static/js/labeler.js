@@ -60,7 +60,7 @@
     } catch (e) { /* ignore */ }
 
     if (local.length > 0) {
-      fetch('/api/basket', {
+      return fetch('/api/basket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items: local })
@@ -68,21 +68,23 @@
       .then(function(r) { return r.json(); })
       .then(function() {
         localStorage.removeItem('basket_items');
-        loadItems();
+        return loadItems();
       })
       .catch(function() {
-        loadItems();
+        return loadItems();
       });
-    } else {
-      loadItems();
     }
+    return loadItems();
   }
 
   function loadItems() {
     // Fetch metadata first. Chart waveforms are requested in compact form only
     // when their cards approach the viewport.
-    fetch('/api/basket')
-      .then(function(r) { return r.json(); })
+    return fetch('/api/basket')
+      .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
       .then(function(data) {
         items = data;
         selectedDraft = {};
@@ -375,11 +377,11 @@
     arr.forEach(function(it) {
       var key;
       if (forceByLabel) {
-        key = it.label || '(unlabeled)';
+        key = it.label || window._t('basket.unlabeled');
       } else if (sortKey === 'col_name') {
-        key = it.col_name || '(none)';
+        key = it.col_name || window._t('basket.no_group');
       } else if (sortKey === 'label') {
-        key = it.label || '(none)';
+        key = it.label || window._t('basket.no_group');
       } else {
         key = (it.point_count || 0) + ' pts';
       }
@@ -402,7 +404,9 @@
     container.innerHTML = '';
 
     if (arr.length === 0) {
-      var icon = isDraft ? '&#128203;' : '&#9989;';
+      var icon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+        (isDraft ? '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>'
+                 : '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.5"/>') + '</svg>';
       var text = isDraft ? window._t('basket.no_draft') : window._t('basket.no_confirmed');
       container.innerHTML =
         '<div class="lb-empty">' +
@@ -456,12 +460,13 @@
       if (!isDraft) {
         var actions = document.createElement('div');
         actions.className = 'lb-group-actions';
+        var groupLabel = g.items[0].label || '';
         var exportBtn = document.createElement('button');
         exportBtn.className = 'lb-btn lb-btn-outline lb-btn-sm';
         exportBtn.textContent = window._t('js.export_group');
         exportBtn.addEventListener('click', function(e) {
           e.stopPropagation();
-          window.location = '/api/basket/export?status=confirmed';
+          startExport(groupLabel);
         });
         actions.appendChild(exportBtn);
         body.appendChild(actions);
@@ -486,15 +491,46 @@
     });
   }
 
+  // 제목은 데이터셋이다. 나눈 구간의 source_key 는 '2016-09-04' 같은 날짜라 시간 칸과 겹친다.
+  // 소스가 여러 개인 데이터셋에서만 어느 소스인지 덧붙인다.
+  function cardTitle(it) {
+    var dataset = it.dataset_key || '';
+    var source = it.source_key || '';
+    if (!dataset) return source;
+    if (!source || source === dataset || /^\d{4}-\d{2}/.test(source) || source.indexOf(dataset + '/') === 0) return dataset;
+    return dataset + ' / ' + source;
+  }
+
+  // 데이터가 여러 해에 걸칠 수 있어 연도를 보인다. 끝 시각은 시작과 같은 앞부분을 뺀다.
+  function formatRange(start, end) {
+    function clean(ts) {
+      return String(ts == null ? '' : ts).replace('T', ' ').replace(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):00(\.0+)?$/, '$1');
+    }
+    var a = clean(start), b = clean(end);
+    if (!b || a === b) return a;
+    var dated = /^\d{4}-\d{2}-\d{2} /;
+    if (dated.test(a) && dated.test(b)) {
+      if (a.slice(0, 11) === b.slice(0, 11)) return a + ' ~ ' + b.slice(11);
+      if (a.slice(0, 5) === b.slice(0, 5)) return a + ' ~ ' + b.slice(5);
+    }
+    return a + ' ~ ' + b;
+  }
+
+  // 저장값은 내부 이름(search:sample)이다. 화면에는 Finder 버튼과 같은 이름으로 보인다.
+  function contextLabel(context) {
+    return String(context).replace(/^(search|segment):(select|sketch|text|sample|preset)$/, function(all, kind, mode) {
+      return kind + ':' + window._t('finder.mode_' + mode);
+    });
+  }
+
   function createCard(it, isDraft) {
     var card = document.createElement('div');
     var sel = isDraft ? selectedDraft : selectedConfirmed;
     card.className = 'lb-card' + (sel[it.id] ? ' selected' : '');
     card.dataset.id = it.id;
 
-    var srcLabel = it.source_key || it.dataset_key || '';
-    var startShort = (it.start_ts || '').replace(/^\d{4}-/, '');
-    var endShort = (it.end_ts || '').replace(/^\d{4}-/, '');
+    var srcLabel = cardTitle(it);
+    var timeRange = formatRange(it.start_ts, it.end_ts);
 
     var html = '';
 
@@ -502,8 +538,8 @@
             (sel[it.id] ? ' checked' : '') + '>';
 
     html += '<div class="lb-card-header">';
-    html += '<div class="lb-card-meta">' + escHtml(srcLabel) + '</div>';
-    html += '<div class="lb-card-time">' + escHtml(startShort) + ' ~ ' + escHtml(endShort) + '</div>';
+    html += '<div class="lb-card-meta" title="' + escHtml(srcLabel) + '">' + escHtml(srcLabel) + '</div>';
+    html += '<div class="lb-card-time" title="' + escHtml(timeRange) + '">' + escHtml(timeRange) + '</div>';
     html += '</div>';
 
     html += '<div class="lb-chart-wrap">';
@@ -523,7 +559,7 @@
       html += '<span class="lb-card-col">' + escHtml(it.col_name) + '</span>';
     }
     if (it.context) {
-      html += '<span class="lb-card-context">' + escHtml(it.context) + '</span>';
+      html += '<span class="lb-card-context">' + escHtml(contextLabel(it.context)) + '</span>';
     }
     if (it.label) {
       html += '<span class="lb-card-label-tag" data-label-id="' + it.id + '">' + escHtml(it.label) + '</span>';
@@ -581,7 +617,7 @@
         if (isDraft) {
           updateItem(it.id, { status: 'confirmed' });
         } else {
-          updateItem(it.id, { status: 'draft', label: null });
+          updateItem(it.id, { status: 'draft', label: '' });
         }
       });
     }
@@ -952,6 +988,7 @@
       })
       .catch(function(err) {
         console.error('Delete error:', err);
+        alert(window._t('js.delete_failed'));
       });
   }
 
@@ -970,6 +1007,7 @@
     })
     .catch(function(err) {
       console.error('Update error:', err);
+      alert(window._t('js.update_failed'));
     });
   }
 
@@ -1015,6 +1053,7 @@
       })
       .catch(function(err) {
         console.error('Confirm error:', err);
+        alert(window._t('js.update_failed'));
         loadItems();
       });
     });
@@ -1037,6 +1076,7 @@
       })
       .catch(function(err) {
         console.error('Bulk delete error:', err);
+        alert(window._t('js.delete_failed'));
         loadItems();
       });
     });
@@ -1059,15 +1099,45 @@
       })
       .catch(function(err) {
         console.error('Bulk delete error:', err);
+        alert(window._t('js.delete_failed'));
         loadItems();
       });
     });
 
-    document.getElementById('btnSyncBasket').addEventListener('click', syncAndLoad);
+    var syncBtn = document.getElementById('btnSyncBasket');
+    syncBtn.addEventListener('click', function() {
+      var original = syncBtn.textContent;
+      syncBtn.disabled = true;
+      syncBtn.textContent = window._t('basket.syncing');
+      syncAndLoad().then(function() {
+        syncBtn.textContent = window._t('basket.synced');
+      }, function() {
+        syncBtn.textContent = original;
+        alert(window._t('basket.sync_failed'));
+      }).then(function() {
+        syncBtn.disabled = false;
+        setTimeout(function() { syncBtn.textContent = original; }, 1500);
+      });
+    });
 
     document.getElementById('btnExportAll').addEventListener('click', function() {
-      window.location = '/api/basket/export?status=confirmed';
+      startExport();
     });
+  }
+
+  // label 을 넘기면 그 묶음만, 안 넘기면 Confirmed 전체를 내보낸다.
+  // 열을 직접 고른 경우에만 그 열로 줄인다. 기본은 담은 구간의 모든 열이다.
+  function startExport(label) {
+    if (userPickedCols && selectedCols.size === 0) {
+      alert(window._t('basket.export_no_columns'));
+      return;
+    }
+    var params = new URLSearchParams({ status: 'confirmed' });
+    if (label !== undefined) params.set('label', label);
+    if (userPickedCols && selectedCols.size < availableCols.length) {
+      selectedCols.forEach(function(col) { params.append('col', col); });
+    }
+    window.location = '/api/basket/export?' + params.toString();
   }
 
   // Utilities

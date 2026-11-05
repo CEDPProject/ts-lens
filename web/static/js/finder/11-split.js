@@ -7,6 +7,12 @@
    ═══════════════════════════════════════════════════════════════ */
 var _splitLen = 24;
 var _splitBoundaryMin = 0; // >0 = timestamp boundary split, 0 = point count split
+// 실제로 적용된 분할. 창만 열었다 닫아도 바뀌는 _splitBoundaryMin 과 달리 분할이 끝날 때만 적는다.
+var _appliedSplit = null;
+/* Custom 길이의 최소값. config/app.yaml 의 segment.min_length 가 입력칸 min 으로 들어온다. */
+function _splitMinLen() {
+  return parseInt(($('inputSplitLen') || {}).min, 10) || 3;
+}
 var _fixedBoundaryMin = 0; // fixed-length preset boundary (min), 0 = custom input
 var _dataIntervalMin = 0; // detected data interval (minutes)
 
@@ -181,17 +187,26 @@ function _updateSplitPreview() {
     $('splitPreview').style.color = '';
     if ($('btnSplitConfirm')) $('btnSplitConfirm').disabled = false;
     var boundaryName = {1:'min', 60:'hour', 360:'6h', 1440:'day', 10080:'week', 14400:'10d', 43200:'30d', 525600:'year'}[_splitBoundaryMin] || (_splitBoundaryMin + 'min');
-    var html = '~<span class="num">' + estCount + '</span> segments (timestamp <span class="num-blue">' + boundaryName + '</span> boundary)';
-    html += '<br>~<span class="num">' + estPts.toLocaleString() + '</span> pts per segment';
+    var html = _t('js.split_preview_boundary', '<span class="num">' + estCount + '</span>', '<span class="num-blue">' + boundaryName + '</span>');
+    html += '<br>' + _t('js.split_preview_pts', '<span class="num">' + estPts.toLocaleString() + '</span>');
     if (estPts > 500) {
-      html += '<br><span style="color:var(--amber);font-size:.8em;">* Downsampled to <span class="num-amber">500</span>pts for search</span>';
+      html += '<br><span style="color:var(--amber);font-size:.8em;">' + _t('js.split_preview_downsample', '<span class="num-amber">500</span>') + '</span>';
     }
     $('splitPreview').innerHTML = html;
     return;
   }
 
   // point count split mode (custom input)
-  var strideVal = parseInt(($('inputSplitStride') || {}).value) || _splitLen;
+  // 0·음수·글자는 기본 길이로 바꿔 계산하면 안 된다. 미리보기와 실제 분할이 어긋난다.
+  var lenInput = parseInt(($('inputSplitLen') || {}).value, 10);
+  var strideInput = parseInt(($('inputSplitStride') || {}).value, 10);
+  if (!(lenInput >= _splitMinLen()) || !(strideInput >= 1)) {
+    $('splitPreview').textContent = _t('js.split_invalid_len', _splitMinLen());
+    $('splitPreview').style.color = '#DC2626';
+    if ($('btnSplitConfirm')) $('btnSplitConfirm').disabled = true;
+    return;
+  }
+  var strideVal = strideInput;
   if (strideVal < 1) strideVal = 1;
   if (strideVal > _splitLen) strideVal = _splitLen;
   var segCount = strideVal >= _splitLen
@@ -214,7 +229,7 @@ function _updateSplitPreview() {
   $('splitPreview').style.color = '';
   if ($('btnSplitConfirm')) $('btnSplitConfirm').disabled = false;
 
-  var text = segCount + ' segments (' + _splitLen + 'pts each';
+  var text = _t('js.split_preview_custom', segCount, _splitLen);
   if (_dataIntervalMin > 0) {
     var totalMin = _dataIntervalMin * (_splitLen - 1);
     if (totalMin < 60) text += ' \u2248 ' + Math.round(totalMin) + 'min';
@@ -224,10 +239,10 @@ function _updateSplitPreview() {
   text += ')';
   if (strideVal < _splitLen) {
     var overlap = Math.round((1 - strideVal / _splitLen) * 100);
-    text += ', stride ' + strideVal + ' (' + overlap + '% overlap)';
+    text += _t('js.split_preview_stride', strideVal, overlap);
   }
   if (_splitLen > 500) {
-    text += '\n* Downsampled to 500pts for search comparison';
+    text += '\n' + _t('js.split_preview_downsample', '500');
   }
   $('splitPreview').textContent = text;
 }
@@ -257,13 +272,15 @@ document.querySelectorAll('.split-preset').forEach(function(btn) {
 
 if ($('inputSplitLen')) {
   $('inputSplitLen').addEventListener('input', function() {
-    _splitLen = parseInt(this.value) || DEFAULT_SEG_LEN;
+    var typedLen = parseInt(this.value, 10);
+    _splitLen = typedLen >= _splitMinLen() ? typedLen : DEFAULT_SEG_LEN;
     _splitBoundaryMin = 0; // disable boundary split on custom input
     // sync stride default to match window
     if ($('inputSplitStride')) {
-      var curStride = parseInt($('inputSplitStride').value) || 0;
-      if (curStride === 0 || curStride > _splitLen) {
-        $('inputSplitStride').value = _splitLen;
+      // 잘못 입력 중인 길이(0·음수)를 이동 폭에 옮기면 고친 뒤에도 막힌다. 올바른 길이일 때만 맞춘다.
+      var curStride = parseInt($('inputSplitStride').value, 10);
+      if (typedLen >= _splitMinLen() && (!(curStride >= 1) || curStride > typedLen)) {
+        $('inputSplitStride').value = typedLen;
       }
       $('inputSplitStride').max = _splitLen;
       _updateStrideHint();
@@ -316,7 +333,8 @@ $('btnSplitConfirm').addEventListener('click', function() {
   if (isCollection) {
     // Collection mode: load segments with selected time unit
     var selectedUnit = activeBtn.dataset.unit || 'none';
-    showLoading(selectedUnit === 'none' ? 'Loading original segments...' : 'Loading segments...');
+    _appliedSplit = { unit: selectedUnit };
+    showLoading(_t(selectedUnit === 'none' ? 'js.loading_original_segments' : 'js.loading_segments'));
 
     var segUrl = '/api/segments/' + S.datasetKey + '/' + S.primaryCol;
     var params = [];
@@ -371,7 +389,10 @@ $('btnSplitConfirm').addEventListener('click', function() {
   // Continuous mode: existing split logic
   if (!S.sid || (_splitBoundaryMin > 0 ? _splitLen < 1 : _splitLen < 3)) return;
 
-  showLoading('Splitting into segments...');
+  showLoading(_t('js.splitting_segments'));
+  _appliedSplit = _splitBoundaryMin > 0
+    ? { minutes: _splitBoundaryMin }
+    : { minutes: 0, len: _splitLen, stride: parseInt(($('inputSplitStride') || {}).value, 10) || _splitLen };
 
   // backup existing continuous state
   S._contBackup = {
@@ -443,12 +464,12 @@ $('btnSplitConfirm').addEventListener('click', function() {
     if ($('viewModeBtns')) $('viewModeBtns').hidden = false;
 
     // generate segment title
-    var splitTitle = 'Split Segments';
+    var splitTitle = _t('js.split_title');
     if (data.variable_length && data.length_stats) {
       // boundary split: variable length
       var ls = data.length_stats;
       var boundaryName = {1:'min', 60:'hour', 360:'6h', 1440:'day', 10080:'week', 14400:'10d', 43200:'30d', 525600:'year'}[data.boundary_minutes] || '';
-      splitTitle += ' (' + boundaryName + ' intervals';
+      splitTitle += ' (' + _t('js.split_title_interval', boundaryName);
       if (ls.min === ls.max) {
         splitTitle += ', ' + ls.min + 'pts';
       } else {

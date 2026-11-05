@@ -387,6 +387,11 @@ def match_segments(
             _ov_by_identity.append(identity_map)
 
     results = []
+    # 값이 일정한 구간은 정규화하면 0 이 되어 어떤 질의와도 점수가 같다(유클리드 50%).
+    # 모양 정보가 없으므로, 다른 후보가 다 낮을 때 1위로 올라오지 않게 뺀다.
+    # 주 질의가 평평해도 겹친 열에 모양이 있으면 모양 있는 질의다.
+    query_has_shape = bool(normalize and (
+        np.any(query_shape) or (has_overlay and any(np.any(q) for q in overlay_query_shapes))))
 
     for si, seg in enumerate(segments):
         raw = np.array(seg["values"], dtype=np.float64)
@@ -400,6 +405,7 @@ def match_segments(
             cleaned = _resample(cleaned, query_len)
         if normalize:
             cleaned = z_normalize(cleaned)
+        all_flat = query_has_shape and not np.any(cleaned)
 
         dist_primary = compute_distance(query_shape, cleaned, method)
 
@@ -428,6 +434,7 @@ def match_segments(
                     ov_cleaned = _resample(ov_cleaned, query_len)
                 if normalize:
                     ov_cleaned = z_normalize(ov_cleaned)
+                all_flat = all_flat and not np.any(ov_cleaned)
                 dists.append(compute_distance(
                     overlay_query_shapes[ov_idx], ov_cleaned, method))
             if skip:
@@ -435,6 +442,9 @@ def match_segments(
             dist = float(np.dot(w, dists))
         else:
             dist = dist_primary
+
+        if all_flat:
+            continue
 
         sim = distance_to_similarity(dist, method)
 

@@ -148,25 +148,19 @@ function _findByDataValue(root, selector, key, value) {
   }
   return null;
 }
+/* 서버는 {en, ko} 두 언어를 함께 준다. 화면 언어만 보여 주고, 없으면 있는 쪽을 쓴다. */
+function _blPick(v) {
+  var en = _escapeHtml(v.en || '');
+  var ko = _escapeHtml(v.ko || '');
+  return window.LANG === 'ko' ? (ko || en) : (en || ko);
+}
 function _bl(v) {
   if (!v) return '';
-  if (typeof v === 'object' && (v.ko || v.en)) {
-    var en = _escapeHtml(v.en || '');
-    var ko = _escapeHtml(v.ko || '');
-    if (en && ko && en !== ko) return en + ' <span style="color:var(--text3);font-size:.85em;">/ ' + ko + '</span>';
-    return en || ko || '';
-  }
+  if (typeof v === 'object' && (v.ko || v.en)) return _blPick(v);
   return _escapeHtml(v);
 }
 function _blTag(v) {
-  if (!v) return '';
-  if (typeof v === 'object' && (v.ko || v.en)) {
-    var en = _escapeHtml(v.en || '');
-    var ko = _escapeHtml(v.ko || '');
-    if (en && ko && en !== ko) return en + ' / ' + ko;
-    return en || ko || '';
-  }
-  return _escapeHtml(v);
+  return _bl(v);
 }
 
 function showQueryDescription(descData, timestamps) {
@@ -283,7 +277,7 @@ function _renderDescBody(descData, body) {
       if (a.trend_direction) aItems.push(a.trend_direction);
       if (a.range_relative_volatility) aItems.push('std/range=' + _escapeHtml(a.range_relative_volatility));
       if (a.dominant_period) aItems.push('period=' + a.dominant_period);
-      if (a.sudden_changes) aItems.push('sudden=' + a.sudden_changes);
+      if (a.sudden_changes) aItems.push('sudden=' + _escapeHtml(window.LANG === 'ko' ? a.sudden_changes : String(a.sudden_changes).replace('회', ' event(s)')));
       if (a.zero_ratio) aItems.push('zero=' + a.zero_ratio);
       if (a.segment_means) aItems.push(a.segment_means);
       if (aItems.length > 0) {
@@ -352,7 +346,13 @@ $('btnExport').addEventListener('click', function() {
   if (!S.results.length) return;
   fetch('/api/export/' + S.sid, {
     method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ results: S.results }),
+    body: JSON.stringify({ results: S.results.map(function(r) {
+      return {
+        start: r.start, end: r.end, length: r.length, similarity: r.similarity, distance: r.distance,
+        start_time: r.start_ts || S.labels[r.start] || '',
+        end_time: r.end_ts || S.labels[r.end] || '',
+      };
+    }) }),
   }).then(function(r) {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return r.blob();

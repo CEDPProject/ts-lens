@@ -6,6 +6,11 @@ preload_on_startup: auto
 fallback_to_cpu: false
 fallback_model: ''
 deterministic_first: true
+# Generation temperature per step. 0 gives the same output for the same input.
+temperatures:
+  shape: 0.3
+  paraphrase: 0.5
+  describe: 0.2
 llm_control_points: 24
 active_provider: vllm
 active_model: exaone-ko-vllm
@@ -56,6 +61,7 @@ models:
     provider: cpu_llm
     model_id: local-cpu-llm
     description: CPU 언어모델 · 로컬 가중치 필요
+    description_en: CPU language model · needs local weights
     cpu_compatible: true
     supports: [text_to_ts, ts_to_text]
   cpu-basic:
@@ -63,6 +69,7 @@ models:
     provider: builtin
     model_id: cpu-basic
     description: CPU 기본 · 규칙 파형·통계 해석 (LLM 아님)
+    description_en: CPU basic · rule waveforms and statistics (no LLM)
     cpu_compatible: true
     supports: [text_to_ts, ts_to_text]
   verbalts-synth:
@@ -70,6 +77,7 @@ models:
     provider: verbalts
     model_id: VerbalTS/Synth-M-run0
     description: VerbalTS · 영어 파형 생성 (실험)
+    description_en: VerbalTS · English text to waveform (experimental)
     supports:
     - text_to_ts
   chatts-14b:
@@ -77,6 +85,7 @@ models:
     provider: chatts
     model_id: bytedance-research/ChatTS-14B
     description: ChatTS-14B · 시계열을 그대로 읽고 모양·사건을 서술(영어). 숫자는 앱 통계로 보강
+    description_en: ChatTS-14B · reads the series and describes shape and events; numbers come from app statistics
     supports:
     - ts_to_text
   exaone-ko-vllm:
@@ -84,12 +93,14 @@ models:
     provider: vllm
     model_id: LGAI-EXAONE/EXAONE-3.5-7.8B-Instruct
     description: 한국어 검색 · 해석 (vLLM, 빠른 기본 모델)
+    description_en: Korean search and description (vLLM)
     supports:
     - text_to_ts
     - ts_to_text
   gemma3-en:
     provider: ollama
     model_id: gemma3:12b
-    description: English / multilingual text search
+    description: 영어·다국어 문장 검색
+    description_en: English / multilingual text search
     supports:
     - text_to_ts

@@ -15,14 +15,15 @@ from urllib.parse import urlparse
 
 import requests
 import yaml
-from backend.app_config import cfg, cfg_text_ts_raw
+from backend.app_config import cfg, cfg_text_ts_raw, with_local_override
 from backend.runtime_paths import APP_DIR
 from backend import runtime_state
 
 
 def load_settings():
-    with (APP_DIR / "config/runtime.yaml").open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+    path = APP_DIR / "config/runtime.yaml"
+    with path.open(encoding="utf-8") as handle:
+        return with_local_override(path, yaml.safe_load(handle))
 
 
 def python_path(service):

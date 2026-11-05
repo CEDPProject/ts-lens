@@ -107,8 +107,8 @@ function renderPresetGrid() {
       '<svg class="seg-preset-icon" viewBox="0 0 40 18">'
       + '<path d="M20 4 L20 14 M15 9 L25 9" stroke="#6d28d9" stroke-width="2" stroke-linecap="round"/>'
       + '</svg>'
-      + '<span class="seg-preset-label">Add preset (' + hiddenKeys.length + ')</span>';
-    addBtn.title = 'Add a standardized preset shape (inactive until added)';
+      + '<span class="seg-preset-label">' + _t('js.add_preset', hiddenKeys.length) + '</span>';
+    addBtn.title = _t('js.add_preset_title');
     addBtn.addEventListener('click', function() {
       _showHiddenPresetsDialog(hiddenKeys);
     });
@@ -124,7 +124,7 @@ function renderPresetGrid() {
       + '<path d="M20 4 L20 14 M15 9 L25 9" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>'
       + '</svg>'
       + '<span class="seg-preset-label">' + _t('js.reset') + '</span>';
-    resetBtn.title = 'Delete custom presets & restore hidden';
+    resetBtn.title = _t('js.preset_reset_title');
     resetBtn.addEventListener('click', function() {
       _resetAllPresets(customKeys.length, hiddenKeys.length);
     });
@@ -230,7 +230,7 @@ function _createPresetBtn(k, info, container, isCustom) {
       }
       if (isCustom) {
         var realKey = k.replace(/^custom_/, '');
-        if (confirm('Delete preset "' + info.label + '"?')) {
+        if (confirm(_t('js.confirm_delete_preset', info.label))) {
           fetch('/api/presets/custom/' + realKey + '?dataset_id=' + encodeURIComponent(S.datasetKey), { method: 'DELETE' })
             .then(function(r) { return r.json(); })
             .then(function(data) {
@@ -243,7 +243,7 @@ function _createPresetBtn(k, info, container, isCustom) {
             .catch(function(err) { alert(_t('js.alert_network_error') + ' ' + err.message); });
         }
       } else {
-        if (confirm('Hide preset "' + info.label + '"? You can restore it later.')) {
+        if (confirm(_t('js.confirm_hide_preset', info.label))) {
           fetch('/api/presets/builtin/' + k + '/hide?dataset_id=' + encodeURIComponent(S.datasetKey), { method: 'POST' })
             .then(function(r) { return r.json(); })
             .then(function(data) {

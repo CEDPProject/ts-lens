@@ -14,7 +14,8 @@ import time as _time
 from flask import Flask, jsonify, make_response, redirect, request
 
 from backend.app_config import cfg, cfg_search, cfg_time_units
-from backend.i18n import i18n_context
+from backend.i18n import get_lang, i18n_context
+from backend.messages_en import localize_payload
 from backend.json_provider import NaNSafeJSONProvider
 from backend.log_config import setup_logging
 
@@ -107,6 +108,18 @@ def create_app() -> Flask:
                 and request.method in {"POST", "PUT", "PATCH", "DELETE"}):
             if not isinstance(request.get_json(), dict):
                 return jsonify(error="JSON object required"), 400
+
+    # 서버 메시지는 한국어로 쓰여 있다. 영어 화면이면 오류·경고를 영어로 바꿔 보낸다.
+    @app.after_request
+    def _localize_messages(response):
+        if not response.is_json or get_lang() != "en":
+            return response
+        if response.status_code < 400 and request.path not in ("/api/upload", "/api/import"):
+            return response
+        payload = response.get_json(silent=True)
+        if payload is not None:
+            response.set_data(app.json.dumps(localize_payload(payload)))
+        return response
 
     # Cache-bust for static assets + i18n translations.  Keep the token stable
     # for the lifetime of this process so browser caches remain useful between

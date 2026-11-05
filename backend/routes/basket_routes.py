@@ -300,6 +300,8 @@ def _compact_rows(rows: list[dict], max_points: int = 400) -> dict:
 def api_basket_export():
     status = request.args.get("status", "confirmed")
     label = request.args.get("label")
+    # 고른 열만 내보낸다. 없으면 담은 구간의 모든 열이다.
+    columns = set(request.args.getlist("col"))
     dataset_key = request.args.get("dataset_key")
     conn = get_db()
     # Keep only lightweight metadata before streaming. Snapshot JSON is loaded
@@ -307,8 +309,9 @@ def api_basket_export():
     # in memory before the first byte is sent.
     items = get_basket_items(conn, status=status, dataset_key=dataset_key,
                              include_values=False)
-    if label:
-        items = [it for it in items if it["label"] == label]
+    # 빈 값은 라벨 없는 묶음을 뜻한다. 값을 안 보내야 전체다.
+    if label is not None:
+        items = [it for it in items if (it["label"] or "") == label]
 
     conn.close()
 
@@ -329,6 +332,8 @@ def api_basket_export():
                 full_item = get_basket_item(conn, it["id"]) or it
                 # Keep only one item's rows in memory; the response is streamed.
                 for row in _merged_item_rows(conn, full_item):
+                    if columns and row["col_name"] not in columns:
+                        continue
                     writer.writerow([
                         it["id"], it["label"], it["dataset_key"], it["source_key"],
                         row["timestamp"], row["col_name"], row["value"],

@@ -5,12 +5,15 @@ Pure computation: normalization, distance, NaN handling, resampling.
 """
 from __future__ import annotations
 
+import logging
 import math as _math
 
 import numpy as np
 from scipy.signal import resample as scipy_resample
 
 from .app_config import cfg, cfg_search
+
+logger = logging.getLogger(__name__)
 
 # ── Constants from config ─────────────────────────────────────
 _VALID_METHODS = {"euclidean", "cosine", "dtw", "shape"}
@@ -241,7 +244,12 @@ def interpolate_nan(arr: np.ndarray,
             # Create temp array with short gaps already filled
             temp = result.copy()
             temp[medium_mask] = np.nan
-            moment_result = moment_impute(temp)
+            try:
+                moment_result = moment_impute(temp)
+            except ImportError as e:
+                # MOMENT 는 선택 설치다. 없으면 오류로 멈추지 않고 아래 linear 로 채운다.
+                logger.warning("MOMENT unavailable, medium gaps use linear: %s", e)
+                moment_result = None
             if moment_result is not None:
                 result[medium_mask] = moment_result[medium_mask]
             else:
@@ -276,7 +284,10 @@ def interpolate_nan(arr: np.ndarray,
             result[bad] = np.interp(bad, good, arr[good])
     elif method == "moment":
         from .moment_imputer import moment_impute
-        return moment_impute(arr)
+        try:
+            return moment_impute(arr)
+        except ImportError as e:
+            raise ValueError("MOMENT 모듈(momentfm)이 설치되어 있지 않습니다. 다른 보간 방법을 고르세요.") from e
     else:  # linear (default fallback)
         result[bad] = np.interp(bad, good, arr[good])
 

@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 
 import yaml
-from flask import jsonify, redirect, request, session
+from flask import jsonify, redirect, request, session, render_template
 from werkzeug.security import check_password_hash
 
 from backend.app_config import cfg
@@ -150,6 +150,8 @@ def guard():
         nxt = request.full_path if request.query_string else request.path
         return redirect(f"/login?next={nxt}")
     if user["role"] != "admin" and _needs_admin(request.method, request.path):
+        if not request.path.startswith("/api/"):
+            return render_template("forbidden.html"), 403   # 화면 주소를 직접 열면 JSON 대신 안내를 보인다
         return jsonify(error="관리자만 할 수 있는 작업입니다", admin_required=True), 403
     return None
 

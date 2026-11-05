@@ -46,6 +46,18 @@ def _opts(form):
     return enc, sep
 
 
+def _upload_name(name: str | None) -> str:
+    """폴더 업로드 때 브라우저가 붙이는 상대 경로(plant_a/x.csv)를 떼고 파일 이름만 쓴다.
+
+    '..' 나 절대 경로는 그대로 두어 뒤의 파일 이름 검사에서 막히게 한다.
+    """
+    name = name or ""
+    parts = name.replace("\\", "/").split("/")
+    if ".." in parts or not parts[0] or not parts[-1]:
+        return name
+    return parts[-1]
+
+
 def _ingest_error(e: CsvIngestError, filename: str = ""):
     payload = {"error": (f"[{filename}] " if filename else "") + e.message}
     if e.detail:
@@ -160,7 +172,7 @@ def import_to_db():
         files = request.files.getlist("files")
         if not files:
             return jsonify(error="No files provided"), 400
-        sources = [(mf.filename, mf.read()) for mf in files]
+        sources = [(_upload_name(mf.filename), mf.read()) for mf in files]
     else:
         f = request.files.get("file")
         if not f:

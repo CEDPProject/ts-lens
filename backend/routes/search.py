@@ -24,6 +24,12 @@ from backend.db import (
 )
 
 bp = Blueprint("search", __name__)
+
+
+def _has_shape(arr: np.ndarray) -> bool:
+    """정규화해도 남는 변화가 있는가. 값이 일정하면 0 이 되어 모양 정보가 없다."""
+    return bool(np.any(z_normalize(arr)))
+
 logger = logging.getLogger(__name__)
 
 
@@ -226,6 +232,9 @@ def search_pattern(sid):
     )
     scan_method = "euclidean" if dtw_prefiltered else method
 
+    # 주 질의가 평평해도 겹친 열에 모양이 있으면 모양 있는 질의다.
+    query_has_shape = bool(normalize and (np.any(query) or any(np.any(q) for _, q in ov_queries)))
+
     def _distance_at(i, compare_method):
         """Calculate one window; None means unusable overlay/NaN data."""
         seg_raw = _hn(data[i: i + search_len].copy())
@@ -234,6 +243,8 @@ def search_pattern(sid):
         seg = z_normalize(seg_raw) if normalize else seg_raw.copy()
         if _downsample_applied:
             seg = _resample(seg, _compare_len)
+        # 값이 일정한 창은 모양 정보가 없다. 모양이 있는 질의와는 비교하지 않는다.
+        all_flat = query_has_shape and not np.any(seg)
         col_dists = [compute_distance(query, seg, compare_method)]
         for ov_full, ov_q in ov_queries:
             ov_seg = ov_full[i: i + search_len].copy()
@@ -245,7 +256,10 @@ def search_pattern(sid):
             ov_seg = z_normalize(ov_seg) if normalize else ov_seg.copy()
             if _downsample_applied:
                 ov_seg = _resample(ov_seg, _compare_len)
+            all_flat = all_flat and not np.any(ov_seg)
             col_dists.append(compute_distance(ov_q, ov_seg, compare_method))
+        if all_flat:
+            return None
         dist = sum(col_dists) / n_cols
         return dist, col_dists
 
@@ -557,6 +571,8 @@ def search_segments(dataset_key, col_name):
             ov_query_arrs.append((ov_col, ov_q, ov_q_cmp))
 
     n_cols = 1 + len(ov_query_arrs)
+    # 값이 일정한 구간은 모양 정보가 없다. 모양이 있는 질의와는 비교하지 않는다.
+    query_has_shape = normalize and (_has_shape(query_arr) or any(_has_shape(q[1]) for q in ov_query_arrs))
 
     results = []
     _dbg_total = 0
@@ -580,6 +596,7 @@ def search_segments(dataset_key, col_name):
         if seg_arr is None:
             _dbg_skip_nan += 1
             continue
+        all_flat = query_has_shape and not _has_shape(seg_arr)
         if normalize and seg_arr.std() > 0:
             seg_arr = z_normalize(seg_arr)
         seg_cmp = (_resample(seg_arr, _dbseg_compare_len)
@@ -601,6 +618,7 @@ def search_segments(dataset_key, col_name):
                 if ov_s is None:
                     skip = True
                     break
+                all_flat = all_flat and not _has_shape(ov_s)
                 if normalize and ov_s.std() > 0:
                     ov_s = z_normalize(ov_s)
                 ov_s_cmp = (_resample(ov_s, _dbseg_compare_len)
@@ -612,6 +630,8 @@ def search_segments(dataset_key, col_name):
                 break
         if skip:
             _dbg_skip_overlay += 1
+            continue
+        if all_flat:
             continue
 
         dist = sum(col_dists) / n_cols
@@ -738,6 +758,7 @@ def search_split_segments(sid):
             ov_query_arrs.append((ov.get("col_name", ov.get("name")), original_index, ov_q, ov_q_cmp))
 
     n_cols = 1 + len(ov_query_arrs)
+    query_has_shape = normalize and (_has_shape(query_arr) or any(_has_shape(q[2]) for q in ov_query_arrs))
 
     results = []
     for i, seg in enumerate(segments):
@@ -753,6 +774,7 @@ def search_split_segments(sid):
                 pass
             else:
                 seg_arr = _resample(seg_arr, len(query_arr))
+        all_flat = query_has_shape and not _has_shape(seg_arr)
         if normalize and seg_arr.std() > 0:
             seg_arr = z_normalize(seg_arr)
         seg_cmp = (_resample(seg_arr, _seg_compare_len)
@@ -781,6 +803,7 @@ def search_split_segments(sid):
                         pass
                     else:
                         ov_s = _resample(ov_s, len(ov_q_orig))
+                all_flat = all_flat and not _has_shape(ov_s)
                 if normalize and ov_s.std() > 0:
                     ov_s = z_normalize(ov_s)
                 ov_s_cmp = (_resample(ov_s, _seg_compare_len)
@@ -792,7 +815,7 @@ def search_split_segments(sid):
             else:
                 skip = True
                 break
-        if skip:
+        if skip or all_flat:
             continue
 
         dist /= n_cols

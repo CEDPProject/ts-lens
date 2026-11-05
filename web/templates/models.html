@@ -3,7 +3,7 @@
 {% block head_style %}<link rel="stylesheet" href="{{ url_for('static', filename='css/data.css') }}">{% endblock %}
 {% block body %}
 <div class="data-wrap">
-  <a href="{{ url_for('pages.data_viewer') }}#models">← {{ t.data.tab_models }}</a>
+  <a href="{{ url_for('pages.data_viewer') }}#models" style="color:var(--accent);text-decoration:none;font-size:.8rem;font-weight:600;">← {{ t.data.tab_models }}</a>
   <h1 class="page-title">{{ t.data.ext_connect if model_page == 'external' else t.data.local_title }}</h1>
   {% include '_model_nav.html' %}
   {% if model_page == 'external' %}

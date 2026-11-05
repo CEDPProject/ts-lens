@@ -59,7 +59,7 @@ function createCard(values, qValues, rank, label, simText, color, isQuery, overl
     bkBtn.className = 'bk-add-btn' + (inBk ? ' bk-added' : '');
     bkBtn.setAttribute('data-bk-key', bkKey);
     bkBtn.textContent = inBk ? '\u2713' : '+';
-    bkBtn.title = inBk ? 'Remove from Basket' : 'Add to Basket';
+    bkBtn.title = inBk ? _t('js.bk_remove') : _t('js.bk_add');
     bkBtn.style.cssText = 'position:absolute;bottom:4px;right:4px;';
     bkBtn.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -71,7 +71,7 @@ function createCard(values, qValues, rank, label, simText, color, isQuery, overl
           bkBtn.textContent = '+';
           bkBtn.classList.remove('bk-added');
           bkBtn.disabled = false;
-          bkBtn.title = 'Add to Basket';
+          bkBtn.title = _t('js.bk_add');
           card.classList.remove('in-basket');
         }).catch(function() {
           bkBtn.textContent = '\u2713';
@@ -81,7 +81,7 @@ function createCard(values, qValues, rank, label, simText, color, isQuery, overl
         BasketManager.add(bkInfo).then(function() {
           bkBtn.textContent = '\u2713';
           bkBtn.classList.add('bk-added');
-          bkBtn.title = 'Remove from Basket';
+          bkBtn.title = _t('js.bk_remove');
           card.classList.add('in-basket');
         }).catch(function() {
           bkBtn.textContent = '+';
@@ -163,7 +163,7 @@ function updateQueryInfo() {
     $('cqbCols').hidden = true;
   }
   $('chipQuery').hidden = false;
-  $('chipQuery').innerHTML = 'Query: <span class="num">' + len + '</span>pts';
+  $('chipQuery').innerHTML = _t('js.chip_query') + ': <span class="num">' + len + '</span>pts';
   // Render selection preview in sidebar
   renderSelectPreview();
 }

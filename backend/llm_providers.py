@@ -14,6 +14,13 @@ from backend.llm_analysis import _build_structured_response, _extract_json
 logger = logging.getLogger(__name__)
 
 
+def _sampling_kwargs(temperature) -> dict:
+    """transformers 생성 인자. 0 은 샘플링을 꺼서 같은 입력에 같은 결과를 낸다(temperature=0 은 오류)."""
+    if temperature and float(temperature) > 0:
+        return {"do_sample": True, "temperature": float(temperature)}
+    return {"do_sample": False}
+
+
 def _call_vllm(messages: list[dict], pcfg: dict,
                system_prompt: str = "",
                temperature: float | None = None,
@@ -195,8 +202,7 @@ def _call_huggingface(messages: list[dict], pcfg: dict,
     kwargs = {
         "max_new_tokens": max_tokens,
         "max_length": max_tokens + 1024,  # Override model's default max_length=20
-        "temperature": temp if temp > 0 else 0.1,  # 0은 에러
-        "do_sample": True,
+        **_sampling_kwargs(temp),
         "return_full_text": False,
     }
     try:
@@ -288,7 +294,7 @@ def _call_vlm(messages: list[dict], pcfg: dict,
     temp = temperature if temperature is not None else pcfg.get("temperature")
     generated = _vlm_model.generate(
         **inputs, max_new_tokens=pcfg.get("max_tokens"),
-        temperature=max(temp, 0.01), do_sample=True,
+        **_sampling_kwargs(temp),
     )
     output_ids = generated[0][inputs["input_ids"].shape[1]:]
     return _vlm_processor.decode(output_ids, skip_special_tokens=True)
@@ -385,15 +391,15 @@ def _call_chatts(ts_arrays: list, prompt: str, pcfg: dict,
     outputs = _chatts_model.generate(
         **inputs,
         max_new_tokens=pcfg.get("max_tokens"),
-        temperature=max(temp, 0.1),
-        do_sample=True,
+        **_sampling_kwargs(temp),
     )
     # 입력 토큰 이후 부분만 디코딩
     generated = outputs[0][inputs["input_ids"].shape[1]:]
     return _chatts_tokenizer.decode(generated, skip_special_tokens=True)
 
 
-def _call_chatts_describe(arr, context: str, analysis: dict, pcfg: dict) -> str:
+def _call_chatts_describe(arr, context: str, analysis: dict, pcfg: dict,
+                          temperature: float | None = None) -> str:
     """ChatTS로 시계열 세그먼트 해석. 시계열을 직접 NumPy로 전달.
 
     ChatTS 응답(자유 텍스트)과 사전 분석을 결합하여 구조화된 JSON 문자열 반환.
@@ -413,13 +419,14 @@ def _call_chatts_describe(arr, context: str, analysis: dict, pcfg: dict) -> str:
         f"Be specific and concise."
     )
 
-    chatts_text = _call_chatts([ts], prompt, pcfg, temperature=0.2)
+    chatts_text = _call_chatts([ts], prompt, pcfg, temperature)
 
     # ChatTS 자유 텍스트 + 사전 분석을 결합하여 구조화된 JSON 생성
     return _build_structured_response(chatts_text, analysis)
 
 
-def _call_chatts_generate_shape(nl_text: str, length: int, pcfg: dict) -> str:
+def _call_chatts_generate_shape(nl_text: str, length: int, pcfg: dict,
+                                temperature: float | None = None) -> str:
     """ChatTS로 자연어 설명에서 시계열 형태(z-score 배열)를 생성.
 
     ChatTS에 간단한 프롬프트를 보내고, 응답에서 숫자 배열 추출.
@@ -456,9 +463,10 @@ def _call_chatts_generate_shape(nl_text: str, length: int, pcfg: dict) -> str:
         for k, v in inputs.items()
     }
 
+    temp = temperature if temperature is not None else pcfg.get("temperature")
     outputs = _chatts_model.generate(
         **inputs, max_new_tokens=pcfg.get("max_tokens"),
-        temperature=0.3, do_sample=True,
+        **_sampling_kwargs(temp),
     )
     generated = outputs[0][inputs["input_ids"].shape[1]:]
     raw = _chatts_tokenizer.decode(generated, skip_special_tokens=True)
@@ -478,7 +486,7 @@ def _call_chatts_generate_shape(nl_text: str, length: int, pcfg: dict) -> str:
         system_prompt = get_shape_generation_prompt()
         user_content = f"길이: {length} 포인트\n\n## 패턴 설명\n{nl_text}"
         return call_llm(user_content, task="text_to_ts",
-                        system_prompt=system_prompt, temperature=0.3)
+                        system_prompt=system_prompt, temperature=temp)
     except Exception as e:
         # 최종 fallback: 프로그래밍적으로 기본 shape 생성
         logger.error(f"Text LLM fallback also failed: {e}")
@@ -517,7 +525,7 @@ def _call_ollama(messages: list[dict], pcfg: dict,
         "messages": ollama_messages,
         "stream": False,
         "options": {
-            "temperature": temp if temp > 0 else 0.1,
+            "temperature": temp,
             "num_predict": num_predict,
         }
     }

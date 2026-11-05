@@ -367,7 +367,7 @@
 }
 .ds-action-btn.limits:hover { background:#fff8e1; border-color:#f9a825; color:#f57f17; }
 .ds-action-btn.delete {
-  background:var(--surface); border-color:transparent; color:var(--muted);
+  background:var(--surface); border-color:transparent; color:var(--red);
 }
 .ds-action-btn.delete:hover { background:var(--red-lt); border-color:var(--red); color:var(--red); }
 .ds-col-limit {
@@ -429,7 +429,7 @@
   background:var(--surface2); color:var(--text2); border-color:var(--border) !important;
 }
 .limits-btn-save {
-  background:var(--blue); color:#fff;
+  background:var(--accent); color:#fff;
 }
 .limits-btn-save:hover { opacity:.85; }
 
@@ -483,9 +483,10 @@
 .del-modal { width:min(440px, 92vw); }
 .del-modal .del-count { text-align:right; font-family:var(--mono); }
 .del-warn { margin:14px 0 10px; font-size:.74rem; color:var(--red); line-height:1.5; }
-.del-confirm-label { display:flex; flex-direction:column; gap:6px; font-size:.74rem; color:var(--text2); }
+.del-confirm-label { display:block; line-height:1.7; font-size:.74rem; color:var(--text2); }
 .del-confirm-label code { font-family:var(--mono); color:var(--text); }
 .del-confirm-input {
+  display:block; width:100%; box-sizing:border-box; margin-top:6px;
   padding:7px 10px; border:1px solid var(--border); border-radius:6px;
   font-size:.78rem; font-family:var(--mono); background:var(--surface2); color:var(--text);
 }
